@@ -254,3 +254,13 @@ test('a "to do" in an empty template starts the list with that item, and the cha
   assert.ok(context.includes(`'${process.execPath}' '${path.join(__dirname, 'todo.js')}' start <number>`), 'the path of this copy of the template');
   assert.doesNotMatch(context, /owner|\bhe\b|\bhis\b/i);
 });
+
+test('"add" puts the text on the list, for the Codex window that has no hook', () => {
+  const file = path.join(tempDir('todo-add-'), 'list.json');
+  const run = spawnSync(process.execPath, [path.join(__dirname, 'todo.js'), 'add', 'fixa', 'knappen'], {
+    encoding: 'utf8',
+    env: { PATH: '/nonexistent', TODO_FILE: file },
+  });
+  assert.match(run.stdout, /Tillagt/);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).items.map(one => one.text), ['fixa knappen']);
+});

@@ -5,8 +5,9 @@
 #
 # The folder is where the chats work (the current folder when none is given). herdr opens in a session of its own,
 # named after the folder unless a name is given, with one space and these tabs, in this order:
-#   Main Building · Interface · Questions · Side Quests · To Do List · Kontroll
-# The four chats start Claude Code in the folder; To Do List and Kontroll are the lists' own windows. Run it again to open the
+#   Main Building · Interface · Questions · Side Quests · To Do List · Kontroll · Codex
+# The four chats start Claude Code in the folder; To Do List and Kontroll are the lists' own windows, and Codex has a small
+# window over the user's own Codex window (codex/codex-agent). Run it again to open the
 # session again: missing tabs are made, and what isn't running is started. Nothing is written in the folder.
 set -uo pipefail
 
@@ -28,8 +29,8 @@ session=$(tr -c 'a-zA-Z0-9_-' '-' <<<"$name" | sed 's/-*$//')
 
 CHATS=("Main Building" "Interface" "Questions" "Side Quests")
 # The windows that are not chats, and the program each runs.
-declare -A WINDOWS=(["To Do List"]="$repo/todo/todo.js" [Kontroll]="$repo/kontroll/kontroll.js")
-ORDER=("${CHATS[@]}" "To Do List" Kontroll)
+declare -A WINDOWS=(["To Do List"]="$repo/todo/todo.js" [Kontroll]="$repo/kontroll/kontroll.js" [Codex]="$repo/codex/codex-agent")
+ORDER=("${CHATS[@]}" "To Do List" Kontroll Codex)
 
 h() { "$herdr" --session "$session" "$@" 2>/dev/null; }
 field() { "$node" -e "$1" "${@:2}" 2>/dev/null; }

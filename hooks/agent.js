@@ -11,7 +11,8 @@ const fs = require('fs');
 const RUNNING = `How to run extra agents:
 - Agent tool, subagent_type "fork", all calls in one message. A fork inherits this conversation, tools, skills and model. Give each a clearly separate part.
 - One that changes files gets isolation "worktree". A worktree starts from origin's main branch, so if the task builds on this chat's unsaved or unpushed work, tell it to first run \`git reset --hard <this chat's HEAD commit>\` there, then \`git -C <this chat's folder> diff HEAD | git apply\`, and copy new untracked files it needs.
-- This chat leads: wait for every agent, bring the changes into its own working tree, check the combined result itself, and report in Swedish what each did. The user's other rules apply to every agent.`;
+- This chat leads: wait for every agent, bring the changes into its own working tree, check the combined result itself, and report in Swedish what each did. The user's other rules apply to every agent.
+- A part may go to a Codex helper instead (the Codex tab; the skill model-jobs says which parts suit it): \`codex-agent start <name>\` gives it its own worktree, \`codex-agent ask <name> "<task>"\` waits for its report, \`codex-agent diff <name> | git apply\` brings its changes in, then \`codex-agent stop <name>\` and \`clean <name>\`. It commits nothing.`;
 
 // A chat that stops while its agents still work shows as done in herdr, and the user then looks for something that is not there.
 // So the chat waits for its own work, and every report says in one unmistakable line whether work is still going or all of it is done.

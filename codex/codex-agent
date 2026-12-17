@@ -1,0 +1,217 @@
+#!/usr/bin/env node
+'use strict';
+// The Codex tab: Codex (OpenAI) beside the Claude chats, in the same folder.
+//
+//   codex-agent ui                          the tab's own window (start.sh runs it): what runs, and the Codex window under it
+//   codex-agent lead                        the Codex window, started (or resumed where it was) if it is not running
+//   codex-agent start <name> [--repo <dir>] a helper for a Claude chat: its own git worktree and Codex in a pane of the tab
+//   codex-agent ask <name> <text | @file>   gives a helper its task, waits until it is done and prints its answer
+//   codex-agent read <name> [lines]         what a helper's pane shows now
+//   codex-agent diff <name>                 a helper's changes, new files too, for git apply in the chat's folder
+//   codex-agent list                        the helpers and their folders
+//   codex-agent stop <name>                 the helper ends and its pane closes; its worktree stays
+//   codex-agent clean <name>                its worktree and branch go, once its changes are taken
+//
+// The Codex window is a chat like the Claude chats: the user writes in it, and it follows ~/.codex/AGENTS.md (part A) and
+// the folder's own rules. It runs in Codex's workspace-write sandbox, and what it asks beyond that (the network, a push) is
+// judged by Codex's own automatic review (--approve-for-me). A helper writes only in its worktree, with the network off and no
+// approvals (-a never), and commits nothing: the chat that started it takes its changes in.
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+
+const HOME = os.homedir();
+const DATA_DIR = process.env.HERDR_TEMPLATE_DATA || path.join(HOME, '.claude', 'herdr-template');
+const STATE = path.join(DATA_DIR, 'codex-agents.json');   // helper name → { dir, repo, base, branch, pane }; "_lead:<folder>" → started
+const TREES = path.join(HOME, 'codex-worktrees');
+const TAB = process.env.CODEX_TAB || 'Codex';
+const LEAD = 'codex';
+const NAME = /^[a-z][a-z0-9_-]{0,31}$/;
+const WORD = { working: 'jobbar', idle: 'väntar på uppgift', done: 'klar', blocked: 'väntar på svar på en fråga', unknown: 'okänt läge' };
+
+const die = msg => { process.stderr.write(`codex-agent: ${msg}\n`); process.exit(1); };
+const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const herdr = (...args) => { const out = run('herdr', args); try { return JSON.parse(out); } catch { return out; } };
+const git = (dir, ...args) => run('git', ['-C', dir, ...args]);
+const load = () => { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { return {}; } };
+const save = s => { fs.mkdirSync(path.dirname(STATE), { recursive: true }); fs.writeFileSync(STATE, JSON.stringify(s, null, 2)); };
+const flag = (args, name, dflt) => { const i = args.indexOf(name); if (i < 0) return dflt; const v = args[i + 1]; args.splice(i, 2); return v; };
+const helpers = state => Object.keys(state).filter(n => !n.startsWith('_'));
+const known = name => { const a = load()[name]; if (!a || name.startsWith('_')) die(`ingen Codex-hjälpare heter ${name} (codex-agent list)`); return a; };
+const needHerdr = () => { if (process.env.HERDR_ENV !== '1') die('kör det i en flik i herdr'); };
+
+/** The arguments the Codex window starts with: resumed in its folder once it has run there. */
+function leadArgs(folder, resumed) {
+  return [...(resumed ? ['resume', '--last'] : []), '-C', folder, '--approve-for-me', '--add-dir', DATA_DIR, '--no-alt-screen'];
+}
+
+/** The tab's own window, as text. */
+function uiText(state, live) {
+  const me = live.find(x => x.name === LEAD);
+  let out = ' \x1b[1mCodex\x1b[0m\r\n\r\n';
+  out += ` \x1b[1mDitt Codex-fönster\x1b[0m (nedanför, skriv där)  ${me ? WORD[me.agent_status] || me.agent_status : 'startar …'}`;
+  out += '\x1b[2m  ·  dess egna hjälpagenter syns i fönstret\x1b[0m\r\n\r\n';
+  const names = helpers(state);
+  out += names.length ? ' \x1b[2mCodex-hjälpare som Claude-chattarna leder:\x1b[0m\r\n' : ' \x1b[2mInga Codex-hjälpare från Claude just nu.\x1b[0m\r\n';
+  for (const name of names) {
+    const l = live.find(x => x.name === name);
+    const st = l ? WORD[l.agent_status] || l.agent_status : 'avslutad, ändringarna ligger kvar tills chatten tagit in dem';
+    out += ` \x1b[1m${name}\x1b[0m  ${st}\x1b[2m  ·  ${state[name].dir.replace(HOME, '~')}\x1b[0m\r\n`;
+  }
+  return out;
+}
+
+/** The tab in the caller's workspace, made when missing. */
+function codexTab(folder) {
+  const ws = process.env.HERDR_WORKSPACE_ID;
+  const tab = herdr('tab', 'list', '--workspace', ws).result.tabs.find(t => t.label === TAB);
+  if (tab) return { tab: tab.tab_id, fresh: false };
+  const made = herdr('tab', 'create', '--workspace', ws, '--label', TAB, '--cwd', folder, '--no-focus').result;
+  return { tab: made.tab.tab_id, rootPane: made.root_pane.pane_id, fresh: true };
+}
+const panesOf = tab => herdr('pane', 'list', '--workspace', process.env.HERDR_WORKSPACE_ID).result.panes.filter(p => p.tab_id === tab);
+const waitPrompt = pane => { try { herdr('pane', 'wait-output', pane, '--regex', '[$#] $', '--timeout', '15000'); } catch { /* agent start checks it */ } };
+// the tab's window keeps the same tab name and data folder (both set only when testing)
+const keepEnv = () => ['CODEX_TAB', 'HERDR_TEMPLATE_DATA'].filter(k => process.env[k]).map(k => `${k}='${process.env[k]}' `).join('');
+const startUi = (pane, folder) => herdr('pane', 'run', pane, `cd '${folder}' && ${keepEnv()}exec '${process.execPath}' '${__filename}' ui`);
+
+function lead(folder = process.cwd()) {
+  needHerdr();
+  let agents = [];
+  try { agents = herdr('agent', 'list').result.agents || []; } catch { /* none */ }
+  if (agents.some(a => a.name === LEAD)) return;
+  const t = codexTab(folder);
+  if (t.fresh) { startUi(t.rootPane, folder); return; }   // the tab's window starts it; two at once would make two panes
+  const panes = panesOf(t.tab);
+  // after a restart herdr gives the window's pane back as a plain shell: Codex starts in it again
+  const kept = panes.slice(1).find(p => !p.agent && (p.foreground_cwd || p.cwd) === folder);
+  const pane = kept ? kept.pane_id
+    : herdr('pane', 'split', '--pane', panes[0].pane_id, '--direction', 'down', '--ratio', '0.2', '--cwd', folder, '--no-focus').result.pane.pane_id;
+  waitPrompt(pane);
+  const state = load();
+  const key = `_lead:${folder}`;
+  try {
+    herdr('agent', 'start', LEAD, '--kind', 'codex', '--pane', pane, '--timeout', '90000', '--', ...leadArgs(folder, Boolean(state[key])));
+  } catch (e) {
+    if (!/agent_not_ready/.test(String(e.stdout || e.stderr || e.message))) { try { if (!kept) herdr('pane', 'close', pane); } catch { /* gone */ } throw e; }
+  }
+  state[key] = state[key] || new Date().toISOString();
+  save(state);
+}
+
+function ui() {
+  const folder = process.cwd();
+  process.stdout.write('\x1b]0;Codex\x07\x1b[?25l');
+  const draw = () => {
+    let live = [];
+    try { live = herdr('agent', 'list').result.agents || []; } catch { /* herdr restarting */ }
+    process.stdout.write(`\x1b[H\x1b[2J${uiText(load(), live)}`);
+  };
+  draw();
+  try { lead(folder); } catch { /* shown as starting; tried again at the next start */ }
+  draw();
+  setInterval(draw, 3000);
+}
+
+function start(args) {
+  needHerdr();
+  const repo = path.resolve(flag(args, '--repo', git(process.cwd(), 'rev-parse', '--show-toplevel').trim()));
+  const name = args[0];
+  if (!name || !NAME.test(name) || name === LEAD) die('ge ett namn: små bokstäver, siffror, - eller _, högst 32 tecken, börjar med en bokstav');
+  const state = load();
+  if (state[name]) die(`${name} finns redan (codex-agent stop/clean ${name} först)`);
+  const from = git(repo, 'rev-parse', 'HEAD').trim();
+  const dir = path.join(TREES, name);
+  if (fs.existsSync(dir)) die(`${dir} finns redan`);
+  fs.mkdirSync(TREES, { recursive: true });
+  git(repo, 'worktree', 'add', '-b', `codex/${name}`, dir, from);
+  const t = codexTab(repo);
+  if (t.fresh) startUi(t.rootPane, repo);
+  const panes = panesOf(t.tab);
+  const last = panes[panes.length - 1];
+  const pane = herdr('pane', 'split', '--pane', last.pane_id, '--direction', panes.length === 1 ? 'down' : 'right', '--cwd', dir, '--no-focus').result.pane.pane_id;
+  waitPrompt(pane);
+  try {
+    herdr('agent', 'start', name, '--kind', 'codex', '--pane', pane, '--timeout', '90000', '--', '-C', dir, '-s', 'workspace-write', '-a', 'never', '--no-alt-screen');
+  } catch (e) {
+    // the first time, Codex asks whether to trust the folder: the helper is there, and ask shows the question
+    if (!/agent_not_ready/.test(String(e.stdout || e.stderr || e.message))) throw e;
+  }
+  state[name] = { dir, repo, base: from, branch: `codex/${name}`, pane, started: new Date().toISOString() };
+  save(state);
+  console.log(JSON.stringify({ name, dir, base: from, pane }));
+}
+
+function read([name, lines = '120']) {
+  known(name);
+  const r = herdr('agent', 'read', name, '--source', 'recent-unwrapped', '--lines', String(lines));
+  return typeof r === 'string' ? r : (r.result && (r.result.text || r.result.content)) || JSON.stringify(r);
+}
+
+function ask(args) {
+  needHerdr();
+  const minutes = Number(flag(args, '--timeout', '60'));
+  const [name, ...rest] = args;
+  known(name);
+  let text = rest.join(' ');
+  if (text.startsWith('@')) text = fs.readFileSync(text.slice(1), 'utf8');
+  if (!text.trim()) die('ge uppgiften, eller @fil');
+  try {
+    herdr('agent', 'prompt', name, text, '--wait', '--timeout', String(Math.round(minutes * 60000)));
+  } catch (e) {
+    // a question on Codex's screen (the folder or hooks the first time) stops the prompt: show it
+    if (herdr('agent', 'get', name).result.agent.agent_status !== 'blocked') throw e;
+  }
+  const status = herdr('agent', 'get', name).result.agent.agent_status;
+  console.log(`--- ${name}: ${status} ---\n${read([name, '200'])}`);
+  if (status === 'blocked') { process.stderr.write(`codex-agent: ${name} väntar på svar på en fråga på sin skärm (herdr agent send-keys ${name} …)\n`); process.exit(2); }
+}
+
+function diff([name]) {
+  const a = known(name);
+  git(a.dir, 'add', '-A', '--intent-to-add');
+  process.stdout.write(git(a.dir, 'diff', '--binary', a.base));
+}
+
+function list() {
+  const state = load();
+  let live = [];
+  try { live = herdr('agent', 'list').result.agents || []; } catch { /* outside herdr */ }
+  const names = helpers(state);
+  for (const name of names) {
+    const l = live.find(x => x.name === name);
+    console.log(`${name}\t${l ? l.agent_status : 'stopped'}\t${state[name].dir}\tfrom ${state[name].base.slice(0, 7)}`);
+  }
+  if (!names.length) console.log('inga Codex-hjälpare');
+}
+
+function stop([name]) {
+  needHerdr();
+  const a = known(name);
+  try { herdr('agent', 'send-keys', name, 'ctrl+c'); herdr('agent', 'send-keys', name, 'ctrl+c'); } catch { /* gone already */ }
+  try { herdr('pane', 'close', a.pane); } catch { /* closed already */ }
+  console.log(`${name} stoppad; arbetskopian ligger kvar i ${a.dir}`);
+}
+
+function clean([name]) {
+  const state = load();
+  const a = known(name);
+  try { git(a.repo, 'worktree', 'remove', '--force', a.dir); } catch (e) { die(`arbetskopian: ${e.stderr || e.message}`); }
+  try { git(a.repo, 'branch', '-D', a.branch); } catch { /* none */ }
+  delete state[name];
+  save(state);
+  console.log(`${name}: arbetskopian och grenen är borttagna`);
+}
+
+if (require.main === module) {
+  const [cmd, ...args] = process.argv.slice(2);
+  const cmds = { ui, lead: () => lead(), start, ask, read: a => console.log(read(a)), diff, list, stop, clean };
+  if (!cmds[cmd]) {
+    console.log(fs.readFileSync(__filename, 'utf8').split('\n').filter(l => l.startsWith('//   codex-agent')).map(l => l.slice(5)).join('\n'));
+    process.exit(cmd ? 1 : 0);
+  }
+  try { cmds[cmd](args); } catch (e) { die((e.stderr || e.message || String(e)).trim()); }
+}
+
+module.exports = { leadArgs, uiText, NAME };

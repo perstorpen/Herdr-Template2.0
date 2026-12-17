@@ -7,6 +7,7 @@
 //   todo.js ui        the list itself, running in the tab
 //   todo.js list      prints the list, for an agent
 //   todo.js show 3    prints item 3 with its longer explanation, for an agent
+//   todo.js add "<text>"  puts the text on the list as the hook does, for a chat without the hook (the Codex window)
 //
 // Each item has a short text and, when the model has tidied it, a longer explanation (`details`) that the tab shows
 // when the item is clicked. The user can mark items purple; the prompt "do list" then makes the chat it is written to
@@ -177,6 +178,18 @@ ${queued.map(describeWithDetails).join('\n')}
 
 Treat them together as your task. Mark each one when you begin it and when you have finished it, as the rules below say.
 ${listContext()}`;
+}
+
+// The hook's "to do" for a chat that has no hook (the Codex window): the same item and the same tidying.
+function runAdd(text) {
+  if (!text.trim()) {
+    console.error('Skriv vad som ska på listan.');
+    process.exit(1);
+  }
+  const item = newItem(text.trim());
+  changeItems(items => [...items, item]);
+  spawn(process.execPath, [__filename, 'worker', item.id], { detached: true, stdio: 'ignore', env: { ...process.env, TODO_WORKER: '1' } }).unref();
+  console.log('Tillagt på to do-listan.');
 }
 
 function runHook() {
@@ -600,9 +613,10 @@ if (require.main === module) {
   else if (command === 'ui') runUi();
   else if (command === 'list') console.log(describeList());
   else if (command === 'show') runShow(args);
+  else if (command === 'add') runAdd(args.join(' '));
   else if (command in MARKS) runMark(command, args);
   else {
-    console.error('Usage: todo.js hook | worker <id> | ui | list | show <number> | start|done|reopen|approve <number> ...');
+    console.error('Usage: todo.js hook | worker <id> | ui | list | show <number> | add <text> | start|done|reopen|approve <number> ...');
     process.exit(1);
   }
 }

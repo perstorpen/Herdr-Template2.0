@@ -27,6 +27,8 @@ language (Swedish if they wrote Swedish), in short plain sentences, and tell the
    - Then type `herdr-template ~/mitt-projekt` (any folder name works; it is made if missing).
    - In the first chat, answer yes when Claude asks if they trust the folder.
    - Type `info` in a chat to see every command.
+   - For the Codex tab, once: `codex login` in Ubuntu with their ChatGPT account (Plus, Pro or Business); without it
+     everything else works. The first time the Codex window starts, answer yes to trusting the folder and herdr's hook.
    - Later versions: the status line says when there is one, and typing `uppdatera` in a chat takes it.
    Do not start herdr yourself: it is a full-screen program and must run in their own window.
 
@@ -35,6 +37,8 @@ language (Swedish if they wrote Swedish), in short plain sentences, and tell the
 When the person asks to remove it, say first what will go and ask once whether the list and the counter should go too.
 1. In `~/.claude/settings.json`, remove every hook, the `statusLine` and the `CLAUDE_CODE_PLUGIN_DIRS` folder that point
    into `~/Herdr-Template2.0` (keep everything else; keep a copy of the file first in `~/.herdr-template-backups/`).
-2. `rm -f ~/.local/bin/herdr-template` and `rm -rf ~/Herdr-Template2.0`.
+2. `rm -f ~/.local/bin/herdr-template ~/.local/bin/codex-agent`, `rm -rf ~/.claude/skills/model-jobs ~/.codex/skills/model-jobs`,
+   `rm -f ~/.codex/AGENTS.md` (only if it is the template's: it starts `# AGENTS.md – Codex in Herdr-Template2.0`), and
+   `rm -rf ~/Herdr-Template2.0`.
 3. Only if they said yes: `rm -rf ~/.claude/herdr-template` (the list, the counter, the months, the pause setting).
-Claude Code, herdr and Node stay. Tell them to close and open Ubuntu again.
+Claude Code, herdr, Codex and Node stay. Tell them to close and open Ubuntu again.

@@ -9,6 +9,9 @@ chattar med Claude igång bredvid varandra, och lägger till det som gör dem l�
   det på listan, och färga punkter lila för att låta en chatt göra dem.
 - **Kontroll**, en flik med punkter att kolla i det du bygger. Varje gång en chatt ändrar något lägger den upp var du
   ska klicka och vad du ska se, och du svarar Bra eller Fel. Det du säger är fel rättas först.
+- **Codex**, en flik med ditt eget Codex-fönster (OpenAI, GPT-6.3-Astra) i samma mapp. Du skriver där som i en chatt, och
+  Claude-chattarna kan också lämna delar av ett uppdrag till Codex-hjälpare som syns i samma flik. Skillen `model-jobs`
+  säger vem som passar för vad: Claude bygger, Codex letar buggar och dubbelkollar.
 - **En räknare för tokens och dollar** i statusraden: hur mycket den här chatten, den här månaden och allt sedan
   installationen har använt, plus hur mycket av ditt Claude-abonnemang som är kvar.
 - **Knappar under skrivrutan**: `/compact`, hur mycket Opus ska tänka (`low` till `max`) och `månad`, som visar
@@ -27,6 +30,7 @@ Allt börjar tomt: listan, räknaren och månaderna fylls när du använder mall
 
 - En dator med **Windows 10 eller 11** (eller Linux).
 - Ett **Claude-konto** med Claude Code: Pro, Max, Team eller Enterprise.
+- För fliken Codex: ett **ChatGPT-konto** (Plus, Pro eller Business). Utan det fungerar allt annat som vanligt.
 - Ungefär **15 minuter**.
 
 ---
@@ -99,10 +103,13 @@ herdr-template ~/mitt-projekt
 
 `mitt-projekt` är mappen chattarna jobbar i. Välj vilket namn du vill; den skapas om den inte finns.
 
-herdr öppnas med flikarna **Main Building · Interface · Questions · Side Quests · To Do List · Kontroll**. Svara **ja** när en
+herdr öppnas med flikarna **Main Building · Interface · Questions · Side Quests · To Do List · Kontroll · Codex**. Svara **ja** när en
 chatt frågar om du litar på mappen, och skriv **`info`** för att se alla kommandon.
 
 Nästa gång skriver du samma rad igen, och allt öppnas som du lämnade det.
+
+**Codex, en gång:** skriv `codex login` i Ubuntu och logga in med ditt ChatGPT-konto. Första gången Codex-fönstret
+startar frågar det om du litar på mappen och på herdrs krok: svara ja på båda.
 
 ---
 
@@ -118,6 +125,7 @@ Nästa gång skriver du samma rad igen, och allt öppnas som du lämnade det.
 | Side Quests | Det som kommer upp på vägen och inte ska blanda sig med huvudarbetet. |
 | To Do List | Listan. Klicka på en punkt för att se förklaringen och välja färg. |
 | Kontroll | Punkter att kolla i det du bygger. Klicka Bra eller Fel. |
+| Codex | Ditt Codex-fönster: skriv där som i en chatt. Rutan överst visar om det jobbar och vilka Codex-hjälpare Claude-chattarna har igång. Codex egna hjälpagenter syns inne i fönstret (pil vänster). |
 
 Alla fyra är vanliga Claude Code-chattar. Namnen är bara ett förslag på hur du delar upp arbetet. Byt flik med musen
 eller **Tab**.
@@ -263,6 +271,8 @@ Ta bort Herdr-Template2.0 åt mig. Följ instruktionerna i https://raw.githubuse
 | Mallen själv | `~/Herdr-Template2.0` |
 | To Do List, räknaren, månaderna, pausens inställning, effort per chatt | `~/.claude/herdr-template/` |
 | Kontroll | `kontroll.jsonl` i projektmappen |
+| Codex regler, inställningar och inloggning | `~/.codex/` (`AGENTS.md`, `config.toml`); hjälparnas arbetskopior i `~/codex-worktrees/` |
+| Skillen model-jobs | `~/.claude/skills/model-jobs/` och `~/.codex/skills/model-jobs/` |
 | Claude Codes inställningar, som mallen lagt till i | `~/.claude/settings.json` |
 | herdrs utseende | `~/.config/herdr/config.toml` |
 | Säkerhetskopior från installationen | `~/.herdr-template-backups/` |
@@ -280,6 +290,7 @@ Mallen kan hämtas och användas av vem som helst. Ändringar i själva repot p�
 | Statusraden och räknaren | `statusline/statusline.js` |
 | Knapparna under skrivrutan | `mod/` (en mod för Claude Code) |
 | Kontroll och `kontroll genomgång` | `kontroll/kontroll.js` |
+| Fliken Codex och Codex-hjälparna | `codex/codex-agent`, `codex/AGENTS.md`, `skills/model-jobs/SKILL.md` |
 | `info`, `uppdatera`, `pause`, `agent`, `time`, klockan bakom Uppdrag | `hooks/` |
 | Versionen och vad som är nytt | `version.txt`, `CHANGELOG.md` |
 | herdrs utseende | `config/herdr-config.toml` |

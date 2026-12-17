@@ -2,6 +2,14 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.5.0 – 2026-12-17
+
+- En ny flik, **Codex**: ditt eget Codex-fönster (OpenAI) i samma mapp som chattarna. Du skriver där som i en chatt, och det startar egna hjälpagenter när ett uppdrag går att dela upp.
+- Rutan överst i fliken visar om Codex jobbar eller väntar, och vilka Codex-hjälpare Claude-chattarna har igång.
+- Claude-chattarna kan lämna delar av ett uppdrag till Codex. Skillen `model-jobs` säger vem som passar för vad: Claude bygger, Codex letar buggar och dubbelkollar.
+- `to do` och `do list` fungerar i Codex-fönstret också.
+- Kör `uppdatera`, och sedan en gång `codex login` i Ubuntu med ditt ChatGPT-konto. Öppna mallen igen så kommer fliken.
+
 ## 2.4.0 – 2026-11-12
 
 - Statusraden visar `Uppdrag` och tiden chatten har jobbat med det du senast skrev, i stället för hur länge hela chatten har pågått.

@@ -13,6 +13,9 @@ FLIKARNA
   Main Building, Interface, Questions, Side Quests   Fyra chattar med Claude Code i mappen. Ge dem olika sorters uppdrag.
   To Do List                                         Listan. Klicka på en punkt för att se förklaringen och välja färg.
   Kontroll                                           Punkter att kolla i det du bygger. Du klickar Bra eller Fel.
+  Codex                                              Ditt eget Codex-fönster (OpenAI) i samma mapp: skriv där som i en
+                                                     chatt. Rutan överst visar vad det och Claudes Codex-hjälpare gör.
+                                                     Logga in en gång med  codex login  i Ubuntu.
 
 TO DO LIST
   Färgerna   Vit: inte påbörjad.  Lila: görs vid nästa "do list".  Gul: en chatt jobbar på den.

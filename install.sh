@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs Herdr-Template2.0 on this computer (Ubuntu, also in WSL on Windows):
-#   Node, Claude Code and herdr when they are missing, the template's settings for Claude Code (status line, hooks,
-#   buttons), herdr's look, the command `herdr-template`, and on Windows the Nerd Font for the icons.
+#   Node, Claude Code, herdr and Codex when they are missing, the template's settings for Claude Code (status line, hooks,
+#   buttons), Codex's rules and the skill model-jobs, herdr's look, the command `herdr-template`, and on Windows the Nerd Font
+#   for the icons.
 # Safe to run again. A file it replaces is first kept in ~/.herdr-template-backups/<time>/.
 #
 #   ./install.sh               everything
@@ -126,6 +127,29 @@ apply_settings() {
   chmod +x "$REPO/start.sh"
 }
 
+# Codex (OpenAI) for the Codex tab: the program in ~/.local, herdr's hook for it, its rules (~/.codex/AGENTS.md), the skill
+# model-jobs for both Claude and Codex, and GPT-6.3-Astra at medium effort unless a model is set already. Logging in is the user's.
+install_codex() {
+  if ! command -v codex >/dev/null 2>&1; then
+    say "Installerar Codex"
+    npm install -g --prefix "$HOME/.local" @openai/codex || { echo "   Codex gick inte att installera. Fliken Codex väntar tills det går."; return 0; }
+  fi
+  mkdir -p "$HOME/.codex"
+  herdr integration status 2>/dev/null | grep -q '^codex: current' || herdr integration install codex || true
+  say "Lägger in Codex regler och skillen model-jobs"
+  sed "s#__REPO__#$REPO#g" "$REPO/codex/AGENTS.md" > "$WORK/AGENTS.md"
+  place "$WORK/AGENTS.md" "$HOME/.codex/AGENTS.md"
+  place "$REPO/skills/model-jobs/SKILL.md" "$HOME/.claude/skills/model-jobs/SKILL.md"
+  place "$REPO/skills/model-jobs/SKILL.md" "$HOME/.codex/skills/model-jobs/SKILL.md"
+  chmod +x "$REPO/codex/codex-agent"
+  ln -sfn "$REPO/codex/codex-agent" "$HOME/.local/bin/codex-agent"
+  local config="$HOME/.codex/config.toml"
+  if ! grep -qs '^model *=' "$config"; then
+    { printf 'model = "gpt-6.3-astra"\nmodel_reasoning_effort = "medium"\n\n'; if [ -f "$config" ]; then cat "$config"; fi; } > "$WORK/config.toml"
+    place "$WORK/config.toml" "$config"
+  fi
+}
+
 run_powershell() {
   (cd /mnt/c && powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$@")
 }
@@ -184,6 +208,7 @@ install_claude
 install_herdr
 apply_settings
 connect_herdr_to_claude
+install_codex
 [ "$WANT_WINDOWS" -eq 1 ] && setup_windows
 
 say "Klart!"
@@ -191,5 +216,6 @@ cat <<EOF
    1. Stäng terminalen och öppna den igen, så att teckensnittet och kommandona börjar gälla.
    2. Starta mallen på en mapp:   herdr-template ~/mitt-projekt
    3. Första gången loggar du in på ditt Claude-konto i en av chattarna, och svarar ja på frågan om du litar på mappen.
+   4. För fliken Codex, en gång:   codex login   (ditt ChatGPT-konto; utan det står fliken och väntar)
    Skriv info i en chatt för att se alla kommandon.
 EOF
