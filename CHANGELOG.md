@@ -2,6 +2,12 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.6.2 – 2026-12-18
+
+- **Astra gör ungefär hälften av jobbet** i varje uppdrag som är mer än en snabb fråga eller en liten rättning.
+- När ett uppdrag har tagit 3 minuter eller mer slutar svaret med en grön rad som visar ungefär hur många procent av jobbet Opus och Astra gjorde var.
+- Kör `uppdatera` för att få ändringarna.
+
 ## 2.6.1 – 2026-12-18
 
 - **Astra bygger först.** När ett uppdrag går att dela upp får Codex-hjälparna (GPT-6.3-Astra) bygga delarna. Claude leder, förklarar uppgiften, sätter ihop delarna, testar och tittar på sidorna i webbläsaren.

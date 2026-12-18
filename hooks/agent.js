@@ -12,18 +12,19 @@ const RUNNING = `How to run extra agents:
 - Agent tool, subagent_type "fork", all calls in one message. A fork inherits this conversation, tools, skills and model. Give each a clearly separate part.
 - One that changes files gets isolation "worktree". A worktree starts from origin's main branch, so if the task builds on this chat's unsaved or unpushed work, tell it to first run \`git reset --hard <this chat's HEAD commit>\` there, then \`git -C <this chat's folder> diff HEAD | git apply\`, and copy new untracked files it needs.
 - This chat leads: wait for every agent, bring the changes into its own working tree, check the combined result itself, and report in Swedish what each did. The user's other rules apply to every agent.
-- **Astra builds first**: an extra agent that builds is a Codex helper (GPT-6.3-Astra, the Codex tab), not a fork, whenever the part can be handed off: code in its own files or area, tests, a refactor, a bug hunt, a review before something goes out. A fork (Opus) takes only what needs the browser, the network or a server, or a security review. \`codex-agent start <name>\` gives it a worktree of this folder's HEAD (uncommitted work it needs: \`git diff HEAD | git -C ~/codex-worktrees/<name> apply\`), \`codex-agent ask <name> @<brief file>\` in the background waits for its report (the brief a fork gets: goal, files, what exists to reuse, what is ruled out, its end report), \`codex-agent diff <name> | git apply\` brings its changes in, then \`codex-agent stop <name>\` and \`clean <name>\`. It has no network and commits nothing. At most 5 at once (the ChatGPT limit). The skill model-jobs says more. The first line names them: \`Agenter: +3 – 2 Astra: …, 1 Opus: …\`.`;
+- **Astra does about half the work**. Astra is the stronger model at most things, so it should work about as much as Opus. In every task beyond a quick answer or a one-line fix, a Codex agent (GPT-6.3-Astra, the Codex tab) gets a real share, aiming at about half of it: the building of a part (or the whole build while this chat leads and checks), tests, a refactor, animations, a bug hunt, a review of the result before it goes out. That doing it yourself is quicker is no reason to skip it. A fork (Opus) takes only what needs the browser, the network or a server, or a security review. \`codex-agent start <name>\` gives it a worktree of this folder's HEAD (uncommitted work it needs: \`git diff HEAD | git -C ~/codex-worktrees/<name> apply\`), \`codex-agent ask <name> @<brief file>\` in the background waits for its report (the brief a fork gets: goal, files, what exists to reuse, what is ruled out, its end report), \`codex-agent diff <name> | git apply\` brings its changes in, then \`codex-agent stop <name>\` and \`clean <name>\`. It has no network and commits nothing. At most 5 at once (the ChatGPT limit). The skill model-jobs says more. The first line names them: \`Agenter: +3 – 2 Astra: …, 1 Opus: …\`.`;
 
 // A chat that stops while its agents still work shows as done in herdr, and the user then looks for something that is not there.
 // So the chat waits for its own work, and every report says in one unmistakable line whether work is still going or all of it is done.
 const STATUS = `Say unmistakably whether work is still going or everything is done:
 - Do not end your reply while agents, test runs or other background work you started for the task are still going. Wait for them in the same turn, then report.
 - If you write to the user while something is still going, the message begins with a \`diff\` code block holding one line: \`- PÅGÅENDE: <what is still running>\`. Such a message never says or suggests that the work is done.
-- Only when everything is finished and checked, and nothing you started is still running, the final report begins with a \`diff\` code block holding one line: \`+ 100 % KLART: inget arbete pågår\`. Never write that line, or the word "klart", before that.`;
+- Only when everything is finished and checked, and nothing you started is still running, the final report begins with a \`diff\` code block holding one line: \`+ 100 % KLART: inget arbete pågår\`. Never write that line, or the word "klart", before that.
+- When that final report ends a task that took 3 minutes or more (from when the message below came until the report is written, checked with \`date\`; near 3 minutes, or in doubt, count it as more), its very last lines are one more \`diff\` code block holding one line: \`+ KLART · Opus ~N % · Astra ~M % (uppskattning, uppdraget tog X min)\`: your estimate of how much of the work this chat and its forks (Opus) did and how much Codex agents (Astra) did, together 100 %.`;
 
 const FIRST_LINE = `Your very first output, before any tool call, is one line in Swedish: \`Agenter: +N – short reason\`, where N is the number of extra agents.`;
 
-const CHOOSING = `Choose how many extra agents suit the task, counting what really runs in parallel and what the extra cost buys. Often that is 0: a small fix, one connected change, or changes to the same files. If you must ask the user something first, write \`Agenter: väljs efter dina svar\` instead, and choose after the answer.`;
+const CHOOSING = `Choose how many extra agents suit the task, counting what really runs in parallel and what the extra cost buys. Often no fork is needed: a small fix, one connected change, or changes to the same files. Astra's share (below) holds all the same. If you must ask the user something first, write \`Agenter: väljs efter dina svar\` instead, and choose after the answer.`;
 
 // Prompts the template's other commands, or Claude Code itself, handle: info, uppdatera, pause (and its forms), time, to do ...,
 // do list, gör punkt N, projekt, nytt/öppna projekt <namn>, spara/hämta chattar, slash commands and ! commands.
@@ -73,7 +74,14 @@ ${STATUS}`;
 function contextFor(prompt) {
   if (process.env.TODO_WORKER || !prompt.trim() || isHandledElsewhere(prompt)) return null;
   const command = parseCommand(prompt);
-  return command ? commandContext(command) : DEFAULT_CONTEXT;
+  return `${command ? commandContext(command) : DEFAULT_CONTEXT}
+${arrivedLine()}`;
+}
+
+// The time the message came, so the chat can tell whether the task took 3 minutes or more.
+function arrivedLine(now = new Date()) {
+  const time = now.toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return `This message came at ${time} (Swedish time).`;
 }
 
 function runHook() {
@@ -84,4 +92,4 @@ function runHook() {
 
 if (require.main === module) runHook();
 
-module.exports = { parseCommand, commandContext, contextFor, isHandledElsewhere, DEFAULT_CONTEXT };
+module.exports = { parseCommand, commandContext, contextFor, arrivedLine, isHandledElsewhere, DEFAULT_CONTEXT };

@@ -11,7 +11,8 @@ chattar med Claude igång bredvid varandra, och lägger till det som gör dem l�
   ska klicka och vad du ska se, och du svarar Bra eller Fel. Det du säger är fel rättas först.
 - **Codex**, en flik med ditt eget Codex-fönster (OpenAI, GPT-6.3-Astra) i samma mapp. Du skriver där som i en chatt, och
   Claude-chattarna kan också lämna delar av ett uppdrag till Codex-hjälpare som syns i samma flik. Skillen `model-jobs`
-  säger vem som passar för vad: Codex (Astra) bygger först, och Claude leder, sätter ihop, testar och tittar på sidorna.
+  säger vem som passar för vad: Codex (Astra) gör ungefär hälften av jobbet och Claude leder, sätter ihop, testar och
+  tittar på sidorna.
 - **En räknare för tokens och dollar** i statusraden: hur mycket den här chatten, den här månaden och allt sedan
   installationen har använt, plus hur mycket av ditt Claude-abonnemang som är kvar.
 - **Knappar under skrivrutan**: `/compact`, hur mycket Opus ska tänka (`low` till `max`) och `månad`, som visar

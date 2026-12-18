@@ -1,6 +1,6 @@
 ---
 name: model-jobs
-description: Which jobs go to a Codex agent (GPT-6.3-Astra, medium effort; Astra builds first) and which stay with Claude (Opus 5.5). Read it before splitting a task into agents, before a bug hunt (felsökning), a review of a finished change, a refactor or migration, a hard bug that resisted one attempt, or whenever the user asks whether Codex/Astra or Claude/Opus should do something.
+description: Which jobs go to a Codex agent (GPT-6.3-Astra, medium effort; Astra does about half the work) and which stay with Claude (Opus 5.5). Read it before splitting a task into agents, before a bug hunt (felsökning), a review of a finished change, a refactor or migration, a hard bug that resisted one attempt, or whenever the user asks whether Codex/Astra or Claude/Opus should do something.
 ---
 
 # Which model does which job
@@ -14,7 +14,9 @@ vendor benchmarks and small tests, so read it as a leaning, not a law, and let w
 
 ## The short version
 
-**Astra builds, Opus leads.** In a test where five Astra helpers and five Opus agents each built the same one-minute 3D
+**Astra builds, Opus leads.** In every task beyond a quick answer or a one-line fix, aim to give Astra about half the work,
+at least a review of the result if nothing else can be handed off.
+In a test where five Astra helpers and five Opus agents each built the same one-minute 3D
 animation to one brief, the person who ordered it rated Astra's better in all eight areas they judged, and it was done in
 9 minutes against Opus's 36. So every building part that can be handed off goes to a Codex helper first; the Claude chat
 leads, briefs, brings the parts together, tests, looks at the pages in a browser, and does whatever puts the work out.

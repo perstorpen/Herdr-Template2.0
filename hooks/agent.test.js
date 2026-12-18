@@ -3,7 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { parseCommand, commandContext, contextFor, DEFAULT_CONTEXT } = require('./agent.js');
+const { parseCommand, commandContext, contextFor, arrivedLine, DEFAULT_CONTEXT } = require('./agent.js');
+
+const withoutTime = context => context.replace(/\nThis message came at \d\d:\d\d:\d\d \(Swedish time\)\.$/, '');
 
 const runHook = (prompt, env = {}) =>
   spawnSync(process.execPath, [path.join(__dirname, 'agent.js')], {
@@ -48,8 +50,8 @@ test('without a task it uses the chat\'s task, or asks', () => {
 });
 
 test('a normal message gets the standing rule, and questions are left out by it', () => {
-  assert.strictEqual(contextFor('fixa knappen på startsidan'), DEFAULT_CONTEXT);
-  assert.strictEqual(contextFor('vad gör den här knappen?'), DEFAULT_CONTEXT);
+  assert.strictEqual(withoutTime(contextFor('fixa knappen på startsidan')), DEFAULT_CONTEXT);
+  assert.strictEqual(withoutTime(contextFor('vad gör den här knappen?')), DEFAULT_CONTEXT);
   assert.match(DEFAULT_CONTEXT, /only a question, an answer to your question, or a comment/);
   assert.match(DEFAULT_CONTEXT, /Choose how many/);
 });
@@ -60,14 +62,21 @@ test('every way of starting agents asks for the visible first line and the same 
     assert.match(context, /`Agenter: \+N – short reason`/);
     assert.match(context, /subagent_type "fork"/);
     assert.match(context, /isolation "worktree"/);
-    // building parts go to Codex (Astra) helpers first
-    assert.match(context, /Astra builds first.*codex-agent start <name>/s);
+    assert.match(context, /Astra does about half the work.*codex-agent start <name>/s);
     assert.match(context, /git -C <this chat's folder> diff HEAD \| git apply/);
     // the chat waits for its own work and says in one line whether work is going or all of it is done
     assert.match(context, /Do not end your reply while agents, test runs or other background work/);
     assert.match(context, /`- PÅGÅENDE: <what is still running>`/);
     assert.match(context, /`\+ 100 % KLART: inget arbete pågår`/);
+    assert.match(context, /3 minutes or more.*in doubt, count it as more.*`\+ KLART · Opus ~N % · Astra ~M %/s);
   }
+});
+
+test('every context says when the message came, in Swedish time', () => {
+  for (const prompt of ['fixa knappen', 'agent 2 fixa bilderna', 'agent rec']) {
+    assert.match(contextFor(prompt), /\nThis message came at \d\d:\d\d:\d\d \(Swedish time\)\.$/);
+  }
+  assert.strictEqual(arrivedLine(new Date('2026-12-18T09:05:07Z')), 'This message came at 10:05:07 (Swedish time).');
 });
 
 test('stays out of prompts that are handled elsewhere', () => {
@@ -76,7 +85,7 @@ test('stays out of prompts that are handled elsewhere', () => {
     assert.strictEqual(contextFor(prompt), null, prompt);
   }
   for (const prompt of ['time the upload and report it', 'info om knappen behövs', 'pausa agenterna', 'save', 'deploy']) {
-    assert.strictEqual(contextFor(prompt), DEFAULT_CONTEXT, prompt);
+    assert.strictEqual(withoutTime(contextFor(prompt)), DEFAULT_CONTEXT, prompt);
   }
 });
 
