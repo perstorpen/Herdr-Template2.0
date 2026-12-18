@@ -2,6 +2,13 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.7.1 – 2026-12-18
+
+- **Tiden i raden med Opus och Astra räknas nu från ditt meddelande som gav uppdraget tills allt är färdigt**, även alla agenter. Förut räknade chatten ibland bara från den sista lilla delen. En avisering om att en agent är klar, ett svar på en fråga eller en kommentar medan chatten arbetar startar inte om tiden.
+- Tiden för dina meddelanden sparas per chatt, så chatten vet när uppdraget började även efter att samtalet har komprimerats.
+- Uppdragsklockan i statusraden nollställs inte av aviseringar längre.
+- Kör `uppdatera` för att få ändringarna.
+
 ## 2.7.0 – 2026-12-18
 
 - **Chatten leder uppdrag med hjälpare på ett nytt sätt**, byggt på vad andra har kommit fram till om att låta Opus leda Astra:

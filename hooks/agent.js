@@ -7,6 +7,8 @@
 // The chat shows its choice in a first line ("Agenter: +2 – ...") before it starts working.
 // The instructions are added to every message in every chat, so keep them short.
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 // How a chat leads a task with helpers. Made from what was published on leading Opus and Astra together (the skill
 // model-jobs has the sources): plan and fix what the parts share first, brief with what done means, take each part in as it
@@ -26,7 +28,7 @@ const STATUS = `Say unmistakably whether work is still going or everything is do
 - Do not end your reply while agents, test runs or other background work you started for the task are still going. Wait for them in the same turn, then report.
 - If you write to the user while something is still going, the message begins with a \`diff\` code block holding one line: \`- PÅGÅENDE: <what is still running>\`. Such a message never says or suggests that the work is done.
 - Only when everything is finished and checked, and nothing you started is still running, the final report begins with a \`diff\` code block holding one line: \`+ 100 % KLART: inget arbete pågår\`. Never write that line, or the word "klart", before that.
-- When that final report ends a task that took 3 minutes or more (from when the message below came until the report is written, checked with \`date\`; near 3 minutes, or in doubt, count it as more), its very last lines are one more \`diff\` code block holding one line: \`+ KLART · Opus ~N % · Astra ~M % (uppskattning, uppdraget tog X min)\`: your estimate of how much of the work this chat and its forks (Opus) did and how much Codex agents (Astra) did, together 100 %.`;
+- When that final report ends a task that took 3 minutes or more (from the user's message that gave the task until this report, with every agent done, checked with \`date\`: a notification, an answer to your question or a comment from the user while the task runs does not restart it, so count from the arrival time of the message that gave the task, the earliest one since the last final report; near 3 minutes, or in doubt, count it as more), its very last lines are one more \`diff\` code block holding one line: \`+ KLART · Opus ~N % · Astra ~M % (uppskattning, uppdraget tog X min)\`, X being that whole time: your estimate of how much of the work this chat and its forks (Opus) did and how much Codex agents (Astra) did, together 100 %.`;
 
 const FIRST_LINE = `Your very first output, before any tool call, is one line in Swedish: \`Agenter: +N – short reason\`, where N is the number of extra agents.`;
 
@@ -77,25 +79,69 @@ ${FIRST_LINE}
 ${RUNNING}
 ${STATUS}`;
 
-function contextFor(prompt) {
+// A notification that background work ended (an agent, a test run) also comes as a prompt. It is no new task, so it gets no
+// new arrival time: the task's time counts from the user's message that gave it, not from the last small part.
+const isNotification = prompt => /^\s*(?:<task-notification>|\[SYSTEM NOTIFICATION)/.test(prompt);
+const NOTIFICATION = 'This is a notification about background work, not a message from the user and not a new task: the task\'s time still counts from the user\'s message that gave it.';
+
+// The user's messages in this chat are kept with the time each came (the newest few, from the last day), so a notification can
+// name them again: after the conversation is compacted, the time of the message that gave the task may be gone from it.
+const arrivalsDir = () => process.env.AGENT_ARRIVALS_DIR || path.join(process.env.HERDR_TEMPLATE_DATA || path.join(os.homedir(), '.claude', 'herdr-template'), 'arrivals');
+const ARRIVALS_KEPT = 8;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const arrivalsFile = sessionId => (/^[\w-]+$/.test(String(sessionId ?? '')) ? path.join(arrivalsDir(), `${sessionId}.json`) : null);
+
+function readArrivals(sessionId, now = Date.now()) {
+  try {
+    const list = JSON.parse(fs.readFileSync(arrivalsFile(sessionId), 'utf8'));
+    return Array.isArray(list) ? list.filter(at => Number.isFinite(at) && now - at < DAY_MS) : [];
+  } catch { return []; }
+}
+
+function noteArrival(sessionId, now = Date.now()) {
+  const file = arrivalsFile(sessionId);
+  if (!file) return;
+  fs.mkdirSync(arrivalsDir(), { recursive: true });
+  fs.writeFileSync(`${file}.${process.pid}.tmp`, JSON.stringify([...readArrivals(sessionId, now), now].slice(-ARRIVALS_KEPT)));
+  fs.renameSync(`${file}.${process.pid}.tmp`, file);
+  try {
+    for (const name of fs.readdirSync(arrivalsDir())) {
+      const other = path.join(arrivalsDir(), name);
+      if (now - fs.statSync(other).mtimeMs > 30 * DAY_MS) fs.rmSync(other, { force: true });
+    }
+  } catch { /* another chat took it */ }
+}
+
+function notificationContext(arrivals = []) {
+  if (!arrivals.length) return NOTIFICATION;
+  return `${NOTIFICATION} The user's latest messages in this chat came at ${arrivals.map(at => swedishTime(new Date(at))).join(', ')} (Swedish time, newest last).`;
+}
+
+function contextFor(prompt, arrivals = []) {
   if (process.env.TODO_WORKER || !prompt.trim() || isHandledElsewhere(prompt)) return null;
+  if (isNotification(prompt)) return notificationContext(arrivals);
   const command = parseCommand(prompt);
   return `${command ? commandContext(command) : DEFAULT_CONTEXT}
 ${arrivedLine()}`;
 }
 
 // The time the message came, so the chat can tell whether the task took 3 minutes or more.
+const swedishTime = date => date.toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
 function arrivedLine(now = new Date()) {
-  const time = now.toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  return `This message came at ${time} (Swedish time).`;
+  return `This message came at ${swedishTime(now)} (Swedish time).`;
 }
 
 function runHook() {
-  const context = contextFor(JSON.parse(fs.readFileSync(0, 'utf8')).prompt ?? '');
+  const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+  const prompt = input.prompt ?? '';
+  const context = contextFor(prompt, readArrivals(input.session_id));
   if (!context) return;
+  // Only the hook's own note: a failure to keep the time must never stop the message.
+  if (!isNotification(prompt)) try { noteArrival(input.session_id); } catch { /* the time is still in the context */ }
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: context } }));
 }
 
 if (require.main === module) runHook();
 
-module.exports = { parseCommand, commandContext, contextFor, arrivedLine, isHandledElsewhere, DEFAULT_CONTEXT };
+module.exports = { parseCommand, commandContext, contextFor, arrivedLine, isHandledElsewhere, isNotification, notificationContext, readArrivals, noteArrival, DEFAULT_CONTEXT };

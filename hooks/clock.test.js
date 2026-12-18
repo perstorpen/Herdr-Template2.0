@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { startsTask, started, stopped, shownMs, interruptedAt } = require('./clock.js');
+const { startsTask, started, resumed, stopped, shownMs, interruptedAt } = require('./clock.js');
 
 const SCRIPT = path.join(__dirname, 'clock.js');
 const DIRS = [];
@@ -29,7 +29,7 @@ const saved = (dir, session = 'chat-1') => {
   try { return JSON.parse(fs.readFileSync(path.join(dir, `${session}.json`), 'utf8')); } catch { return null; }
 };
 
-test('the clock starts from nothing at each new prompt and stands still after the chat has stopped', () => {
+test('the clock starts from nothing at each new task and stands still after the chat has stopped', () => {
   const MIN = 60000;
   const T = Date.parse('2026-11-12T10:00:00Z');
   let clock = started(T);
@@ -42,6 +42,29 @@ test('the clock starts from nothing at each new prompt and stands still after th
   // Broken off with Esc: the time ends there, not now.
   assert.strictEqual(shownMs(started(T), T + 50 * MIN, T + 3 * MIN), 3 * MIN);
   assert.strictEqual(shownMs(started(T + 10 * MIN), T + 50 * MIN, T + 3 * MIN), 40 * MIN, 'a break before this prompt is an old one');
+});
+
+test('a notification starts no new task', () => {
+  assert.strictEqual(startsTask('<task-notification>done</task-notification>'), false);
+  assert.strictEqual(startsTask('[SYSTEM NOTIFICATION] done'), false);
+});
+
+test('resuming keeps the time worked and counts only the new stretch', () => {
+  const clock = resumed({ workedMs: 300, runningSince: null }, 1000);
+  assert.deepStrictEqual(clock, { workedMs: 300, runningSince: 1000 });
+  assert.strictEqual(shownMs(clock, 1200), 500);
+  assert.strictEqual(resumed(clock, 1300), clock, 'a running clock keeps running');
+  assert.deepStrictEqual(resumed(null, 1400), started(1400), 'a missing clock starts now');
+});
+
+test('a notification resumes the stopped clock for this chat', () => {
+  const dir = sandbox();
+  fs.writeFileSync(path.join(dir, 'chat-1.json'), JSON.stringify({ workedMs: 42000, runningSince: null }));
+  const before = Date.now();
+  hook(dir, 'prompt', { session_id: 'chat-1', prompt: '<task-notification>done</task-notification>' });
+  const clock = saved(dir);
+  assert.strictEqual(clock.workedMs, 42000);
+  assert.ok(clock.runningSince >= before && clock.runningSince <= Date.now());
 });
 
 test('the hooks keep one clock per chat', () => {

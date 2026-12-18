@@ -122,3 +122,55 @@ test('the update command is left to its own hook', () => {
   assert.ok(!isHandledElsewhere('vilket projekt ska vi börja med'));
   assert.ok(!isHandledElsewhere('spara chattarna i en mapp och förklara hur'));
 });
+
+test('a notification about background work gets no new arrival time, and the time counts from the task message', () => {
+  const { isNotification } = require('./agent.js');
+  for (const prompt of ['<task-notification>\n<task-id>x</task-id>\n<status>completed</status>', '[SYSTEM NOTIFICATION - NOT USER INPUT] done']) {
+    assert.ok(isNotification(prompt));
+    const context = contextFor(prompt);
+    assert.doesNotMatch(context, /This message came at/);
+    assert.match(context, /not a new task: the task's time still counts from the user's message that gave it/);
+  }
+  assert.ok(!isNotification('fixa knappen'));
+  assert.match(contextFor('fixa knappen'), /from the user's message that gave the task until this report, with every agent done.*does not restart it/s);
+});
+
+test('only a notification at the very start of the prompt counts as one', () => {
+  const { isNotification } = require('./agent.js');
+  assert.ok(!isNotification('agent 0 förklara <task-notification> i loggen'));
+  assert.ok(!isNotification('Debug [SYSTEM NOTIFICATION in logs'));
+  assert.match(contextFor('agent 0 förklara <task-notification> i loggen'), /This message came at/);
+});
+
+test('the user\'s message times are kept per chat, and a notification names them again', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const { notificationContext, readArrivals, noteArrival } = require('./agent.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arrivals-'));
+  const env = { AGENT_ARRIVALS_DIR: dir };
+  const hook = (prompt, sessionId) => spawnSync(process.execPath, [path.join(__dirname, 'agent.js')], {
+    input: JSON.stringify({ prompt, session_id: sessionId }), encoding: 'utf8', env: { ...process.env, ...env },
+  });
+  try {
+    assert.match(notificationContext([Date.parse('2026-12-18T09:27:57Z'), Date.parse('2026-12-18T09:40:00Z')]),
+      /The user's latest messages in this chat came at 10:27:57, 10:40:00 \(Swedish time, newest last\)\.$/);
+    assert.doesNotMatch(notificationContext([]), /latest messages/);
+    hook('fixa knappen', 'chat-a');
+    hook('<task-notification>\n<status>completed</status>', 'chat-a');
+    hook('info', 'chat-a');
+    const answer = JSON.parse(hook('<task-notification>\n<status>completed</status>', 'chat-a').stdout);
+    assert.match(answer.hookSpecificOutput.additionalContext, /latest messages in this chat came at \d\d:\d\d:\d\d \(Swedish time/);
+    process.env.AGENT_ARRIVALS_DIR = dir;
+    assert.strictEqual(readArrivals('chat-a').length, 1, 'notifications and commands are not the user\'s task messages');
+    assert.deepStrictEqual(readArrivals('chat-b'), []);
+    const now = Date.now();
+    for (let i = 0; i < 12; i += 1) noteArrival('chat-c', now - (12 - i) * 1000);
+    assert.strictEqual(readArrivals('chat-c').length, 8);
+    noteArrival('../bad', now);
+    assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['chat-a.json', 'chat-c.json']);
+    assert.deepStrictEqual(readArrivals('chat-c', now + 25 * 60 * 60 * 1000), [], 'a message from more than a day ago is left out');
+  } finally {
+    delete process.env.AGENT_ARRIVALS_DIR;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
