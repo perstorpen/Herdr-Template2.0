@@ -8,11 +8,17 @@
 // The instructions are added to every message in every chat, so keep them short.
 const fs = require('fs');
 
-const RUNNING = `How to run extra agents:
-- Agent tool, subagent_type "fork", all calls in one message. A fork inherits this conversation, tools, skills and model. Give each a clearly separate part.
-- One that changes files gets isolation "worktree". A worktree starts from origin's main branch, so if the task builds on this chat's unsaved or unpushed work, tell it to first run \`git reset --hard <this chat's HEAD commit>\` there, then \`git -C <this chat's folder> diff HEAD | git apply\`, and copy new untracked files it needs.
-- This chat leads: wait for every agent, bring the changes into its own working tree, check the combined result itself, and report in Swedish what each did. The user's other rules apply to every agent.
-- **Astra does about half the work**. Astra is the stronger model at most things, so it should work about as much as Opus. In every task beyond a quick answer or a one-line fix, a Codex agent (GPT-6.3-Astra, the Codex tab) gets a real share, aiming at about half of it: the building of a part (or the whole build while this chat leads and checks), tests, a refactor, animations, a bug hunt, a review of the result before it goes out. That doing it yourself is quicker is no reason to skip it. A fork (Opus) takes only what needs the browser, the network or a server, or a security review. \`codex-agent start <name>\` gives it a worktree of this folder's HEAD (uncommitted work it needs: \`git diff HEAD | git -C ~/codex-worktrees/<name> apply\`), \`codex-agent ask <name> @<brief file>\` in the background waits for its report (the brief a fork gets: goal, files, what exists to reuse, what is ruled out, its end report), \`codex-agent diff <name> | git apply\` brings its changes in, then \`codex-agent stop <name>\` and \`clean <name>\`. It has no network and commits nothing. At most 5 at once (the ChatGPT limit). The skill model-jobs says more. The first line names them: \`Agenter: +3 – 2 Astra: …, 1 Opus: …\`.`;
+// How a chat leads a task with helpers. Made from what was published on leading Opus and Astra together (the skill
+// model-jobs has the sources): plan and fix what the parts share first, brief with what done means, take each part in as it
+// lands, and let the other model check.
+const RUNNING = `How to run extra agents (the skill model-jobs has the why and the details; read it before splitting a task):
+- **Plan first**, in a few lines: the parts, one owner for each file, and the names and data shapes the parts share, fixed before anyone starts. Only parts that do not wait on each other run side by side; tightly bound work stays in one hand. One helper for one bounded part, up to 5 for parts that are truly separate; more only for clearly separate areas.
+- **Every brief**, to Codex or to a fork: the goal and what done means (the check or test that proves it), the files it owns, the functions that already do part of it, what is ruled out, and its end report. Give Astra the outcome and the checks, not a list of steps, and never tell it to stop after a first version.
+- **Astra does about half the work**. Astra is the stronger model at most things, so it should work about as much as Opus. In every task beyond a quick answer or a one-line fix, a Codex helper (GPT-6.3-Astra, the Codex tab) gets a real share, aiming at about half of it: the building of the parts (or the whole build while this chat leads and checks), tests, a refactor, animations, a bug hunt, the review of what Opus built. That doing it yourself is quicker is no reason to skip it. \`codex-agent run <name> @<brief file>\` in the background makes the helper (a worktree of this folder's HEAD; add \`--with-changes\` when it needs this folder's uncommitted work), runs the task in its pane and prints a status line and its report as JSON; another \`run\` to the same name goes on in its session. \`codex-agent diff <name> | git apply\` brings its changes in, then \`codex-agent stop <name>\` and \`clean <name>\`. It has no network and commits nothing. At most 5 at once (the ChatGPT limit).
+- **A fork** (Opus: Agent tool, subagent_type "fork", all calls in one message; it inherits this conversation, tools, skills and model) takes what needs the browser, the network or a server, a look at a page, or a security review. One that changes files gets isolation "worktree", which starts from origin's main branch: if the task builds on this chat's unsaved or unpushed work, tell it to first run \`git reset --hard <this chat's HEAD commit>\` there, then \`git -C <this chat's folder> diff HEAD | git apply\`, and copy new untracked files it needs.
+- **Take each part in as it lands**: read every changed line, run its tests, then bring it in, while the others still work. A helper's "done" or a passing exit code is no proof. A helper whose base has moved gets the new work applied first.
+- **The other model checks**: what Opus built, an Astra helper reviews before it goes out, and what Astra built, this chat checks. A review reports findings with how to see each happen; only what reproduces is fixed.
+- This chat leads: it plans, briefs, waits for every agent, checks the combined result itself, and reports in Swedish what each did. The user's other rules apply to every agent. The first line names them: \`Agenter: +3 – 2 Astra: …, 1 Opus: …\`.`;
 
 // A chat that stops while its agents still work shows as done in herdr, and the user then looks for something that is not there.
 // So the chat waits for its own work, and every report says in one unmistakable line whether work is still going or all of it is done.
@@ -48,9 +54,9 @@ function parseCommand(prompt) {
 
 function amountRule(count) {
   if (count === null) return CHOOSING;
-  if (count === 0) return 'The user chose no extra agents for this, so start none.';
+  if (count === 0) return 'The user chose no extra agents for this, so start none, Codex helpers included: that wins over Astra\'s share and the review rule below.';
   const noun = count === 1 ? '1 extra agent' : `${count} extra agents`;
-  return `Start exactly ${noun}: the user chose this number, so don't change it. If the task doesn't split into that many separate parts, give the extra ones other useful angles on it, such as testing or review.`;
+  return `Start exactly ${noun}, Codex helpers and forks counted together: the user chose this number, so don't change it, and it wins over the share and the review rule below. If the task doesn't split into that many separate parts, give the extra ones other useful angles on it, such as testing or review.`;
 }
 
 function commandContext({ count, mission }) {

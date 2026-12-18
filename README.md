@@ -11,8 +11,8 @@ chattar med Claude igång bredvid varandra, och lägger till det som gör dem l�
   ska klicka och vad du ska se, och du svarar Bra eller Fel. Det du säger är fel rättas först.
 - **Codex**, en flik med ditt eget Codex-fönster (OpenAI, GPT-6.3-Astra) i samma mapp. Du skriver där som i en chatt, och
   Claude-chattarna kan också lämna delar av ett uppdrag till Codex-hjälpare som syns i samma flik. Skillen `model-jobs`
-  säger vem som passar för vad: Codex (Astra) gör ungefär hälften av jobbet och Claude leder, sätter ihop, testar och
-  tittar på sidorna.
+  säger hur en chatt leder ett uppdrag och vem som passar för vad: Codex (Astra) gör ungefär hälften av jobbet, och
+  Claude planerar, leder, sätter ihop, testar och tittar på sidorna.
 - **En räknare för tokens och dollar** i statusraden: hur mycket den här chatten, den här månaden och allt sedan
   installationen har använt, plus hur mycket av ditt Claude-abonnemang som är kvar.
 - **Knappar under skrivrutan**: `/compact`, hur mycket Opus ska tänka (`low` till `max`) och `månad`, som visar
@@ -163,6 +163,12 @@ Skriv dem som ett eget meddelande i en chatt.
 Utan `agent`-kommandot väljer chatten själv om ett uppdrag ska få extra agenter, och den första raden i svaret visar
 valet, till exempel `Agenter: +1 – två delar som inte rör samma filer`. Frågor och korta svar får inga extra agenter.
 Varje agent drar av din användning.
+
+Så leder chatten ett uppdrag med hjälpare, efter det som andra har kommit fram till fungerar bäst:
+1. Den planerar först: vilka delar som finns, vem som äger vilken fil och vad delarna ska ha gemensamt.
+2. Varje hjälpare får veta vad som räknas som färdigt och vilket test som visar det.
+3. Chatten tar in varje del när den blir färdig, läser den och testar den, i stället för att vänta på alla.
+4. Den andra modellen granskar: Astra tittar på det Opus byggde, och chatten kontrollerar det Astra byggde.
 
 En chatt säger alltid tydligt hur långt den har kommit. Så länge agenter eller tester arbetar börjar dess meddelande med
 en röd rad `PÅGÅENDE` och vad som fortfarande körs. Först när allt är färdigt och inget arbete pågår börjar rapporten med

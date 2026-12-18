@@ -34,8 +34,9 @@ test('other prompts are not the command', () => {
 
 test('asks for exactly the number the user gave', () => {
   assert.match(commandContext({ count: 2, mission: 'x' }), /Start exactly 2 extra agents/);
-  assert.match(commandContext({ count: 1, mission: 'x' }), /Start exactly 1 extra agent:/);
-  assert.match(commandContext({ count: 0, mission: 'x' }), /start none/);
+  assert.match(commandContext({ count: 1, mission: 'x' }), /Start exactly 1 extra agent, /);
+  assert.match(commandContext({ count: 0, mission: 'x' }), /start none, Codex helpers included: that wins over Astra's share/);
+  assert.match(commandContext({ count: 2, mission: 'x' }), /Codex helpers and forks counted together.*wins over the share/);
 });
 
 test('"rec" leaves the number to the chat', () => {
@@ -62,7 +63,12 @@ test('every way of starting agents asks for the visible first line and the same 
     assert.match(context, /`Agenter: \+N – short reason`/);
     assert.match(context, /subagent_type "fork"/);
     assert.match(context, /isolation "worktree"/);
-    assert.match(context, /Astra does about half the work.*codex-agent start <name>/s);
+    assert.match(context, /Astra does about half the work.*codex-agent run <name> @<brief file>/s);
+    // the lead's way of working: plan, brief with what done means, take parts in as they land, the other model checks
+    assert.match(context, /Plan first.*one owner for each file/s);
+    assert.match(context, /what done means/);
+    assert.match(context, /Take each part in as it lands/);
+    assert.match(context, /The other model checks/);
     assert.match(context, /git -C <this chat's folder> diff HEAD \| git apply/);
     // the chat waits for its own work and says in one line whether work is going or all of it is done
     assert.match(context, /Do not end your reply while agents, test runs or other background work/);

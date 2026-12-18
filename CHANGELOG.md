@@ -2,6 +2,18 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.7.0 – 2026-12-18
+
+- **Chatten leder uppdrag med hjälpare på ett nytt sätt**, byggt på vad andra har kommit fram till om att låta Opus leda Astra:
+  - Den planerar först: delarna, vem som äger vilken fil och vad delarna ska ha gemensamt.
+  - Varje hjälpare får veta vad som räknas som färdigt och vilket test som visar det.
+  - Chatten tar in varje del när den blir färdig i stället för att vänta på alla.
+  - Den andra modellen granskar: Astra tittar på det Opus byggde, och chatten kontrollerar det Astra byggde.
+- **`codex-agent run`** ger en Codex-hjälpare sin uppgift i dess ruta i fliken Codex. Svaret kommer tillbaka som en kort rapport i stället för en hel skärm text, och en ny uppgift till samma hjälpare fortsätter där den var. Med `--with-changes` får hjälparen också med det du inte har sparat i git än.
+- Skillen `model-jobs` och Codex regler är skrivna om efter samma research. Astra gör fortfarande ungefär hälften av jobbet.
+- `agent 0` betyder nu verkligen inga hjälpare, inte heller Codex. `agent 2` räknar Codex-hjälpare och Claude-agenter tillsammans.
+- Kör `uppdatera` för att få ändringarna.
+
 ## 2.6.2 – 2026-12-18
 
 - **Astra gör ungefär hälften av jobbet** i varje uppdrag som är mer än en snabb fråga eller en liten rättning.
