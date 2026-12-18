@@ -79,9 +79,10 @@ ${FIRST_LINE}
 ${RUNNING}
 ${STATUS}`;
 
-// A notification that background work ended (an agent, a test run) also comes as a prompt. It is no new task, so it gets no
+// A notification that background work ended (an agent, a test run) also comes as a prompt, and so does an agent's own
+// message (its final report, <agent-message>). It is no new task, so it gets no
 // new arrival time: the task's time counts from the user's message that gave it, not from the last small part.
-const isNotification = prompt => /^\s*(?:<task-notification>|\[SYSTEM NOTIFICATION)/.test(prompt);
+const isNotification = prompt => /^\s*(?:<task-notification>|\[SYSTEM NOTIFICATION|<agent-message[\s>])/.test(prompt);
 const NOTIFICATION = 'This is a notification about background work, not a message from the user and not a new task: the task\'s time still counts from the user\'s message that gave it.';
 
 // The user's messages in this chat are kept with the time each came (the newest few, from the last day), so a notification can

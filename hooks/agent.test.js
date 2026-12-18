@@ -125,7 +125,7 @@ test('the update command is left to its own hook', () => {
 
 test('a notification about background work gets no new arrival time, and the time counts from the task message', () => {
   const { isNotification } = require('./agent.js');
-  for (const prompt of ['<task-notification>\n<task-id>x</task-id>\n<status>completed</status>', '[SYSTEM NOTIFICATION - NOT USER INPUT] done']) {
+  for (const prompt of ['<task-notification>\n<task-id>x</task-id>\n<status>completed</status>', '[SYSTEM NOTIFICATION - NOT USER INPUT] done', '<agent-message from="a77">\n[Subagent hand-back] klar']) {
     assert.ok(isNotification(prompt));
     const context = contextFor(prompt);
     assert.doesNotMatch(context, /This message came at/);

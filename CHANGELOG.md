@@ -2,6 +2,10 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.8.1 – 2026-12-18
+
+- Tidsräkningen startar inte längre om när en hjälpare lämnar sin slutrapport. Rapporten räknades förut som ett nytt meddelande från dig.
+
 ## 2.8.0 – 2026-12-18
 
 - **herdr har fått ett nytt utseende**: mörkt marinblått med blå markeringar, inspirerat av bilden till tillägget Asks for Herdr.
