@@ -161,7 +161,9 @@ function makeHelper(name, repo) {
   const last = panes[panes.length - 1];
   const pane = herdr('pane', 'split', '--pane', last.pane_id, '--direction', panes.length === 1 ? 'down' : 'right', '--cwd', dir, '--no-focus').result.pane.pane_id;
   waitPrompt(pane);
-  return { dir, repo, base: from, branch: `codex/${name}`, pane, started: new Date().toISOString() };
+  // The agent box groups helpers under the chat that started them.
+  return { dir, repo, base: from, branch: `codex/${name}`, pane,
+    owner_pane: process.env.HERDR_PANE_ID || null, started: new Date().toISOString() };
 }
 
 function start(args) {

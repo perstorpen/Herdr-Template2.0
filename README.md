@@ -138,6 +138,17 @@ i webbläsaren. Sedan sparas chattarna av sig själva. Utan det fungerar allt an
 Alla fyra är vanliga Claude Code-chattar. Namnen är bara ett förslag på hur du delar upp arbetet. Byt flik med musen
 eller **Tab**.
 
+### Agentrutan
+
+I sidopanelen till vänster, under den första spacen och precis ovanför **new** och **menu**, ligger en ruta med blå ram
+som hela tiden visar vilka agenter som arbetar: hur många chattar, Opus-hjälpare och Astra-hjälpare (Codex) som är
+aktiva, och en rad per chatt med dess hjälpare (`Main Building Opus 1 Astra 1`, `arbetar` eller `väntar på dig`). Den
+uppdateras varannan sekund. En chatt räknas när herdr ser den arbeta eller vänta på dig, en Opus-hjälpare tills Claude
+Code har skrivit att den är klar, och en Astra-hjälpare medan Codex faktiskt körs i dess ruta. Står det
+`Läget går inte att läsa` har något inte gått att läsa, och då visas ingen gissning. Rutan blir så hög att den når ner
+till new/menu, 3–12 rader. Är fönstret högt så att det blir luft under rutan: dra raden med new och menu uppåt
+med musen. Rutan följer med när du flyttar raden.
+
 ### Kommandon
 
 Skriv dem som ett eget meddelande i en chatt.
@@ -303,6 +314,7 @@ Ta bort Herdr-Template2.0 åt mig. Följ instruktionerna i https://raw.githubuse
 | Kontroll | `kontroll.jsonl` i projektmappen |
 | Projekten | `~/projekt/` |
 | Chattarna | `~/.claude/projects/`, och sparade i ditt privata GitHub-repo `claude-chattar` |
+| Agentrutan | `agentbox/` i mallen; den startas med `herdr-template` |
 | Codex regler, inställningar och inloggning | `~/.codex/` (`AGENTS.md`, `config.toml`); hjälparnas arbetskopior i `~/codex-worktrees/` |
 | Skillen model-jobs | `~/.claude/skills/model-jobs/` och `~/.codex/skills/model-jobs/` |
 | Claude Codes inställningar, som mallen lagt till i | `~/.claude/settings.json` |

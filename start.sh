@@ -82,6 +82,14 @@ build() {
     fi
   done
   h tab focus "$(tabOf "${CHATS[0]}")" >/dev/null
+  startBox
+}
+
+# The agent box in the sidebar (agentbox/box.js): one per session, in the background, reporting every two seconds. It ends
+# by itself when the session has been gone for ten minutes.
+startBox() {
+  pgrep -f "agentbox/box.js run --session $session\$" >/dev/null && return
+  setsid nohup "$node" "$repo/agentbox/box.js" run --session "$session" >/dev/null 2>&1 </dev/null &
 }
 
 # A project in a space of its own, in the herdr this is run from (the command "nytt projekt", hooks/project.js): the space

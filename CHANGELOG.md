@@ -2,6 +2,13 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.9.0 – 2026-12-18
+
+- **Agentrutan**: en ruta med blå ram i sidopanelen, precis ovanför new och menu. Den visar hela tiden hur många chattar, Opus-hjälpare och Astra-hjälpare som arbetar, och vilken chatt var och en hör till. Den uppdateras varannan sekund och visar aldrig en gissning: kan något inte läsas står det så.
+- Sidopanelen är lite bredare så att rutan får plats.
+- Astra-hjälpare som startas från nu sparar vilken chatt som startade dem, så att rutan kan visa dem under rätt chatt. Äldre hjälpare visas som `okänd chatt`.
+- Kör `uppdatera` och starta sedan mallen igen med `herdr-template`, så startar rutan.
+
 ## 2.8.1 – 2026-12-18
 
 - Tidsräkningen startar inte längre om när en hjälpare lämnar sin slutrapport. Rapporten räknades förut som ett nytt meddelande från dig.

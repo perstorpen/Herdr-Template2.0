@@ -33,6 +33,9 @@ next_tab = ["prefix+n", "tab"]
 
 [ui]
 accent = "#5b9cff"
+# 36 wide, so the agent box (30) fits under the first space.
+sidebar_width = 36
+sidebar_min_width = 36
 status_indicators = "symbols"
 pane_borders = "auto"
 show_agent_labels_on_pane_borders = true
@@ -67,4 +70,6 @@ claude = [
 
 [ui.sidebar.spaces]
 row_gap = 1
-rows = [["state_icon", { token = "workspace", bold = true }], [{ token = "branch", fg = "#9aa8c4" }, "git_status"]]
+rows = [["state_icon", { token = "workspace", bold = true }], [{ token = "branch", fg = "#9aa8c4" }, "git_status"],
+  # The agent box (agentbox/box.js): 3–12 rows in its own blue, down to "new"/"menu", filled every two seconds by agentbox.service.
+  [{ token = "$ab_1", fg = "#4cc2ff" }], [{ token = "$ab_2", fg = "#4cc2ff", bold = true }], [{ token = "$ab_3", fg = "#4cc2ff" }], [{ token = "$ab_4", fg = "#4cc2ff" }], [{ token = "$ab_5", fg = "#4cc2ff" }], [{ token = "$ab_6", fg = "#4cc2ff" }], [{ token = "$ab_7", fg = "#4cc2ff" }], [{ token = "$ab_8", fg = "#4cc2ff" }], [{ token = "$ab_9", fg = "#4cc2ff" }], [{ token = "$ab_10", fg = "#4cc2ff" }], [{ token = "$ab_11", fg = "#4cc2ff" }], [{ token = "$ab_12", fg = "#4cc2ff" }]]

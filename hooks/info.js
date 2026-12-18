@@ -17,6 +17,10 @@ FLIKARNA
                                                      chatt. Rutan överst visar vad det och Claudes Codex-hjälpare gör.
                                                      Logga in en gång med  codex login  i Ubuntu.
 
+AGENTRUTAN
+  I sidopanelen, under den första spacen och precis ovanför new/menu: hur många chattar, Opus-hjälpare och
+  Astra-hjälpare (Codex) som arbetar just nu, och vilken chatt var och en hör till. Den uppdateras varannan sekund.
+
 TO DO LIST
   Färgerna   Vit: inte påbörjad.  Lila: görs vid nästa "do list".  Gul: en chatt jobbar på den.
              Blå: chatten är klar och väntar på att du kollar.  Grön: du har godkänt den (bara du sätter grönt).

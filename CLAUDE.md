@@ -42,5 +42,6 @@ shows them the CHANGELOG sections that are new to them. So for every change peop
 | `info`, `uppdatera`, `pause`, `agent`, `time` | `hooks/` |
 | The task clock behind `Uppdrag` in the status line | `hooks/clock.js` (started at a prompt, stopped by the Stop hook) |
 | herdr's look | `config/herdr-config.toml` |
+| The agent box in the sidebar (active chats and helpers) | `agentbox/box.js` (draws and reports it, started by `start.sh` per session), `agentbox/collect.js` (who is active) |
 | The Codex tab, Codex helpers, Codex's rules | `codex/codex-agent`, `codex/AGENTS.md` (installed as `~/.codex/AGENTS.md`) |
 | How a chat leads helpers, and which model does which job | `skills/model-jobs/SKILL.md` (installed for Claude and Codex) |
