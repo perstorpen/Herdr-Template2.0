@@ -1,6 +1,6 @@
 ---
 name: model-jobs
-description: Which jobs go to a Codex agent (GPT-6.3-Astra, medium effort) and which stay with Claude (Opus 5.5). Read it before splitting a task into agents, before a bug hunt (felsökning), a review of a finished change, a refactor or migration, a hard bug that resisted one attempt, or whenever the user asks whether Codex/Astra or Claude/Opus should do something.
+description: Which jobs go to a Codex agent (GPT-6.3-Astra, medium effort; Astra builds first) and which stay with Claude (Opus 5.5). Read it before splitting a task into agents, before a bug hunt (felsökning), a review of a finished change, a refactor or migration, a hard bug that resisted one attempt, or whenever the user asks whether Codex/Astra or Claude/Opus should do something.
 ---
 
 # Which model does which job
@@ -14,8 +14,13 @@ vendor benchmarks and small tests, so read it as a leaning, not a law, and let w
 
 ## The short version
 
-Astra finds more of the bugs that are there. Opus builds better across a project and raises fewer false alarms. So: **Opus
-builds, Astra hunts and double-checks.**
+**Astra builds, Opus leads.** In a test where five Astra helpers and five Opus agents each built the same one-minute 3D
+animation to one brief, the person who ordered it rated Astra's better in all eight areas they judged, and it was done in
+9 minutes against Opus's 36. So every building part that can be handed off goes to a Codex helper first; the Claude chat
+leads, briefs, brings the parts together, tests, looks at the pages in a browser, and does whatever puts the work out.
+
+The research below (from before that test) still says what to watch for: Astra finds more bugs but raises more false alarms,
+and tends to write a second version of what exists. The brief and the lead's check answer that.
 
 | Job | Who | Why |
 |---|---|---|
@@ -23,10 +28,11 @@ builds, Astra hunts and double-checks.**
 | A second look at a finished change before it goes out | Codex | A different model catches what the one that wrote it is blind to; Opus "done" is not always "correct" |
 | A bug Claude has tried once and not found the cause of | Codex, with the failing test or the steps to see it | Strong at narrow, reproducible faults in a terminal |
 | A mechanical refactor or migration where the tests are the judge | Codex | Ahead on migration benchmarks; the tests say whether it is right |
-| Tests for code that is already there | Codex or a fork | A leaning only, from the maker's own table |
-| A new feature across many files and layers | Claude (the chat and its forks) | Ahead on the independent multi-file benchmark; the project's design must be held in the head while building |
-| Anything a person sees: pages, layout, texts | Claude | Astra's users report passing tests with an empty page; the lead looks at the result itself |
-| Work that leans on what the project already has (the function that already does it) | Claude | Astra's users report it writing a second version beside an existing one |
+| Tests for code that is already there | Codex | |
+| Animations and other work judged by how it looks and moves | Codex | It won the test above in every area |
+| A new feature across many files and layers | Codex builds the parts, one helper per layer or area; Claude splits it, holds the project's design and brings it together | The brief names the project's rules and the functions to reuse |
+| Page code: layout, texts | Codex writes it; Claude looks at it in a browser before it goes out | It cannot see a page: its users report passing tests with an empty page |
+| What needs the browser, the network or a server | Claude | A Codex helper's sandbox has no network |
 | Leading agents, the report to the user, what puts the work out | Claude, always | A Codex helper never commits or deploys |
 | Security review | Claude | Astra's default restrictions can block legitimate security work |
 | A small fix, one connected change | Whoever has it; no extra agent | An agent costs more than it gives here |
@@ -37,15 +43,18 @@ builds, Astra hunts and double-checks.**
   how bad. The lead decides what is fixed and fixes it (or hands a named fix back).
 - **Check every finding before believing it.** About one in four of Astra's findings was a false alarm in the benchmarks.
   Reproduce it, or read the code it points at, before anything is changed or said to the user.
-- **Give it the brief a fork gets**: the goal, the files or the area, what is ruled out, what its end report must hold. Name
+- **Give it the brief a fork gets**: the goal, the files or the area, **the functions and files that already do part of it,
+  to reuse rather than write again**, what is ruled out, what its end report must hold. Name
   the project rules that matter for the job; do not count on it having taken in a long CLAUDE.md.
 - **Split a hunt by area**, one Codex helper per part of the code, so none has to hold the whole project.
 - **It cannot look at a page.** A helper's sandbox has no network. What it changes in a user interface the lead checks itself.
 
 ## Cost and effort
 
-- Codex runs on the user's ChatGPT subscription, and a review by Astra cost several times what one by Opus did. Use it where
-  a miss is expensive: before a release, after a large change, on a bug that came back. Not on every small fix.
+- Codex runs on the user's ChatGPT subscription, and a review by Astra cost several times what one by Opus did. Building goes
+  to it whenever a part can be handed off; a review where a miss is expensive (before a release, after a large change, on a
+  bug that came back). A small fix gets no agent at all.
+- **At most 5 Codex helpers at once**: ten at once took one 5-hour ChatGPT limit under 25 %.
 - **Keep medium effort** unless the user says otherwise. Higher effort bought a few points at about 1.6 times the cost in one
   benchmark, and one account has deeper modes finding more bugs with clearly more false alarms.
 - For Opus, more effort does not reliably give a better review either; the chat's own setting is the user's.

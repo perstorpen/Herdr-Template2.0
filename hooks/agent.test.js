@@ -60,6 +60,8 @@ test('every way of starting agents asks for the visible first line and the same 
     assert.match(context, /`Agenter: \+N – short reason`/);
     assert.match(context, /subagent_type "fork"/);
     assert.match(context, /isolation "worktree"/);
+    // building parts go to Codex (Astra) helpers first
+    assert.match(context, /Astra builds first.*codex-agent start <name>/s);
     assert.match(context, /git -C <this chat's folder> diff HEAD \| git apply/);
     // the chat waits for its own work and says in one line whether work is going or all of it is done
     assert.match(context, /Do not end your reply while agents, test runs or other background work/);

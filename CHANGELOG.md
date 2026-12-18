@@ -2,6 +2,13 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.6.1 – 2026-12-18
+
+- **Astra bygger först.** När ett uppdrag går att dela upp får Codex-hjälparna (GPT-6.3-Astra) bygga delarna. Claude leder, förklarar uppgiften, sätter ihop delarna, testar och tittar på sidorna i webbläsaren.
+- Claude-hjälpare används bara till det Codex inte kan: det som kräver webbläsaren, nätet eller en server, och säkerhetsgranskning.
+- Högst 5 Codex-hjälpare samtidigt, så att ChatGPT-gränsen räcker. Första raden i svaret säger hur många som är Astra och hur många som är Opus.
+- Skillen `model-jobs` säger samma sak. Kör `uppdatera` för att få det.
+
 ## 2.6.0 – 2026-12-18
 
 - **Projekt med ett ord**: skriv `nytt projekt <namn>` i en chatt. Ett nytt projekt startar i mappen `~/projekt/<namn>`, i en egen space i herdr med alla flikar och chattarna igång. Byt mellan projekten i listan över spaces.
