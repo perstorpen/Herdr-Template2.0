@@ -99,4 +99,9 @@ test('the update command is left to its own hook', () => {
   for (const prompt of ['uppdatera', 'Uppdatera mallen', 'update']) assert.ok(isHandledElsewhere(prompt), prompt);
   assert.ok(!isHandledElsewhere('uppdatera sidan med nya färger'));
   assert.ok(!isHandledElsewhere('kontroll genomgång'), 'the walkthrough is work, so the chat may choose agents');
+  for (const prompt of ['nytt projekt kundportal', 'Öppna projekt kod', 'projekt', 'spara chattar', 'Hämta chattarna.']) {
+    assert.ok(isHandledElsewhere(prompt), prompt);
+  }
+  assert.ok(!isHandledElsewhere('vilket projekt ska vi börja med'));
+  assert.ok(!isHandledElsewhere('spara chattarna i en mapp och förklara hur'));
 });

@@ -9,6 +9,8 @@
 # The four chats start Claude Code in the folder; To Do List and Kontroll are the lists' own windows, and Codex has a small
 # window over the user's own Codex window (codex/codex-agent). Run it again to open the
 # session again: missing tabs are made, and what isn't running is started. Nothing is written in the folder.
+#   herdr-template --space <folder>   from inside herdr: the folder in a new space of this session, with the same tabs
+#                                     (what the command "nytt projekt" in a chat does)
 set -uo pipefail
 
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -17,7 +19,9 @@ export PATH="$bin:$PATH"
 node="$(command -v node)"
 herdr="$(command -v herdr)"
 
-case "${1:-}" in -h|--help) sed -n 2,10p "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+case "${1:-}" in -h|--help) sed -n 2,12p "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+space_mode=0
+if [ "${1:-}" = --space ]; then space_mode=1; shift; fi
 [ -n "$node" ] || { echo "Node saknas. Kör install.sh först." >&2; exit 1; }
 [ -n "$herdr" ] || { echo "herdr saknas. Kör install.sh först." >&2; exit 1; }
 
@@ -80,8 +84,39 @@ build() {
   h tab focus "$(tabOf "${CHATS[0]}")" >/dev/null
 }
 
+# A project in a space of its own, in the herdr this is run from (the command "nytt projekt", hooks/project.js): the space
+# is named after the folder and gets the same tabs in the same order. A space for the folder that is open already is shown.
+space() {
+  [ -n "${HERDR_SOCKET_PATH:-}" ] || { echo "Det här körs inifrån herdr." >&2; exit 1; }
+  local label ws first tab pane i
+  label="$(basename "$folder")"
+  hs() { "$herdr" "$@" 2>/dev/null; }
+  ws=$(hs workspace list | field "const w=JSON.parse(require('fs').readFileSync(0,'utf8')).result?.workspaces??[];process.stdout.write(w.find(x=>x.label===process.argv[1])?.workspace_id??'')" "$label")
+  if [ -n "$ws" ]; then hs workspace focus "$ws" >/dev/null; return; fi
+  # The answer's shape is herdr's: the first workspace_id in it, wherever it is.
+  ws=$(hs workspace create --cwd "$folder" --label "$label" --focus | field "const f=o=>o&&typeof o==='object'?(o.workspace_id??Object.values(o).map(f).find(Boolean)):undefined;process.stdout.write(f(JSON.parse(require('fs').readFileSync(0,'utf8')))??'')")
+  [ -n "$ws" ] || { echo "herdr kunde inte skapa en space." >&2; exit 1; }
+  tabsIn() { hs tab list | field "const t=(JSON.parse(require('fs').readFileSync(0,'utf8')).result?.tabs??[]).filter(x=>x.workspace_id===process.argv[1]);process.stdout.write(t.map(x=>x.tab_id+'\t'+x.label).join('\n'))" "$ws"; }
+  first=$(tabsIn | head -1 | cut -f1)
+  [ -n "$first" ] && hs tab rename "$first" "${CHATS[0]}" >/dev/null
+  for label in "${ORDER[@]:1}"; do hs tab create --workspace "$ws" --cwd "$folder" --label "$label" --no-focus >/dev/null; done
+  for i in $(seq 1 20); do [ "$(tabsIn | wc -l)" -ge "${#ORDER[@]}" ] && break; sleep 0.3; done
+  while IFS=$'\t' read -r tab label; do
+    [ -n "$tab" ] || continue
+    pane=$(hs pane list | field "const p=(JSON.parse(require('fs').readFileSync(0,'utf8')).result?.panes??[]).find(x=>x.tab_id===process.argv[1]);process.stdout.write(p?.pane_id??'')" "$tab")
+    [ -n "$pane" ] || continue
+    if [ -n "${WINDOWS[$label]:-}" ]; then hs pane run "$pane" "cd '$folder' && exec '$node' '${WINDOWS[$label]}' ui" >/dev/null
+    else hs pane run "$pane" "cd '$folder' && claude" >/dev/null; fi
+  done < <(tabsIn)
+  [ -n "$first" ] && hs tab focus "$first" >/dev/null
+}
+
 mkdir -p "$folder"
 cd "$folder" || exit 1
+if [ "$space_mode" = 1 ]; then
+  space
+  exit 0
+fi
 if [ -n "${HERDR_ENV:-}" ] && [ "${HERDR_SOCKET_PATH:-}" = "$HOME/.config/herdr/sessions/$session/herdr.sock" ]; then
   build   # run from inside this very session: only fix the tabs
   exit 0

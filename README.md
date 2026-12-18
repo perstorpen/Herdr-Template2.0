@@ -18,8 +18,12 @@ chattar med Claude igång bredvid varandra, och lägger till det som gör dem l�
   tokens och dollar för varje månad.
 - **Paus vid 95 %**: när nästan hela sessionen (5-timmarsfönstret) är använd stannar chattarna, så att det sista räcker
   till småsaker. Du väljer själv vilken chatt som får fortsätta.
+- **Projekt med ett ord**: `nytt projekt kundportal` i en chatt startar ett projekt i en egen mapp och en egen space i
+  herdr, med alla flikar. Du byter mellan projekten i listan över spaces.
+- **Chattarna sparas på GitHub** av sig själva, i ditt eget privata repo `claude-chattar`, ett projekt per rad. Går
+  datorn sönder hämtar `hämta chattar` tillbaka allt på en ny dator.
 - **Uppdateringar med ett ord**: statusraden säger till när det finns en ny version, och `uppdatera` hämtar den.
-- **Kommandona** `info`, `uppdatera`, `kontroll genomgång`, `to do`, `do list`, `gör punkt N`, `agent`, `time` och `pause`. Skriv `info` i en chatt för att
+- **Kommandona** `info`, `uppdatera`, `nytt projekt`, `spara chattar`, `kontroll genomgång`, `to do`, `do list`, `gör punkt N`, `agent`, `time` och `pause`. Skriv `info` i en chatt för att
   se alla.
 
 Allt börjar tomt: listan, räknaren och månaderna fylls när du använder mallen.
@@ -111,6 +115,9 @@ Nästa gång skriver du samma rad igen, och allt öppnas som du lämnade det.
 **Codex, en gång:** skriv `codex login` i Ubuntu och logga in med ditt ChatGPT-konto. Första gången Codex-fönstret
 startar frågar det om du litar på mappen och på herdrs krok: svara ja på båda.
 
+**GitHub, en gång:** skriv `! gh auth login` i en chatt (eller `gh auth login` i Ubuntu), välj GitHub.com och logga in
+i webbläsaren. Sedan sparas chattarna av sig själva. Utan det fungerar allt annat, men chattarna finns bara på datorn.
+
 ---
 
 ## Använda mallen
@@ -142,6 +149,10 @@ Skriv dem som ett eget meddelande i en chatt.
 | `to do <vad som ska göras>` | Lägger det på To Do List i stället för att skicka det till chatten. Flera saker i samma meddelande blir flera punkter. Claude Haiku skriver en kort titel och en förklaring till varje punkt. |
 | `do list` | Chatten gör alla punkter du har färgat lila. Finns inga lila händer inget. |
 | `gör punkt 3` | Chatten gör punkt 3 (vilket nummer som helst). |
+| `nytt projekt <namn>` | Startar ett projekt i mappen `~/projekt/<namn>` och öppnar det i en egen space i herdr, med alla flikar. Byt mellan projekten i listan över spaces. |
+| `öppna projekt <namn>` | Öppnar ett projekt du redan har, eller visar dess space om den är öppen. `projekt` visar alla dina projekt. |
+| `spara chattar` | Sparar alla chattar på GitHub nu och säger hur det gick. Annars sker det av sig självt, högst var 20:e minut, när en chatt har svarat. |
+| `hämta chattar` | Hämtar alla sparade chattar till den här datorn, till exempel en ny. Öppna en med `/resume` i projektets chattar. |
 | `agent 2 <uppgift>` | Uppgiften körs med 2 extra agenter som jobbar samtidigt. `agent 0` betyder inga, `agent rec` låter chatten välja. |
 | `time` | Chatten uppskattar hur länge de andra chattarna som jobbar har kvar. |
 | `pause` | Visar pausen och hur mycket av sessionen som är använd. |
@@ -155,6 +166,18 @@ Varje agent drar av din användning.
 En chatt säger alltid tydligt hur långt den har kommit. Så länge agenter eller tester arbetar börjar dess meddelande med
 en röd rad `PÅGÅENDE` och vad som fortfarande körs. Först när allt är färdigt och inget arbete pågår börjar rapporten med
 en grön rad `100 % KLART`. Chatten avslutar inte sitt svar medan dess agenter arbetar.
+
+### Projekt och sparade chattar
+
+Varje projekt är en mapp i `~/projekt/` och en egen space i herdr. `nytt projekt kundportal` gör mappen, öppnar spacen
+med alla flikar och startar chattarna där. Allt i ett projekts chattar jobbar i dess mapp, och Kontroll är projektets
+egen. To Do List är en och samma lista i alla projekt.
+
+Chattarna sparas i ditt privata GitHub-repo `claude-chattar` (det skapas första gången, alltid privat, och inget skickas
+till ett repo som inte är privat). Under **Releases** där har varje projekt en egen rad med sin mapp som namn, och varje
+chatt ligger som en packad fil, ersatt av den nyaste vid varje sparning. En chatt som innehåller något som ser ut som en
+nyckel eller ett lösenord skickas inte; `spara chattar` säger vilken. På en ny dator: installera mallen, logga in med
+`gh auth login` och skriv `hämta chattar`.
 
 ### To Do List
 
@@ -271,6 +294,8 @@ Ta bort Herdr-Template2.0 åt mig. Följ instruktionerna i https://raw.githubuse
 | Mallen själv | `~/Herdr-Template2.0` |
 | To Do List, räknaren, månaderna, pausens inställning, effort per chatt | `~/.claude/herdr-template/` |
 | Kontroll | `kontroll.jsonl` i projektmappen |
+| Projekten | `~/projekt/` |
+| Chattarna | `~/.claude/projects/`, och sparade i ditt privata GitHub-repo `claude-chattar` |
 | Codex regler, inställningar och inloggning | `~/.codex/` (`AGENTS.md`, `config.toml`); hjälparnas arbetskopior i `~/codex-worktrees/` |
 | Skillen model-jobs | `~/.claude/skills/model-jobs/` och `~/.codex/skills/model-jobs/` |
 | Claude Codes inställningar, som mallen lagt till i | `~/.claude/settings.json` |
@@ -285,13 +310,14 @@ Mallen kan hämtas och användas av vem som helst. Ändringar i själva repot p�
 | Del | Fil |
 |---|---|
 | Installationen | `install.sh` (kan också köras för hand), `lib/claude-install.md` (det Claude följer i steg 4), `lib/merge-settings.js`, `config/settings.template.json` |
-| Flikarna | `start.sh` |
+| Flikarna, och en space per projekt | `start.sh` (`--space`), `hooks/project.js` |
+| Chattarna på GitHub | `chats/chats.js` |
 | To Do List och kommandot `to do` | `todo/todo.js` |
 | Statusraden och räknaren | `statusline/statusline.js` |
 | Knapparna under skrivrutan | `mod/` (en mod för Claude Code) |
 | Kontroll och `kontroll genomgång` | `kontroll/kontroll.js` |
 | Fliken Codex och Codex-hjälparna | `codex/codex-agent`, `codex/AGENTS.md`, `skills/model-jobs/SKILL.md` |
-| `info`, `uppdatera`, `pause`, `agent`, `time`, klockan bakom Uppdrag | `hooks/` |
+| `info`, `uppdatera`, `pause`, `agent`, `time`, `projekt`, klockan bakom Uppdrag | `hooks/` |
 | Versionen och vad som är nytt | `version.txt`, `CHANGELOG.md` |
 | herdrs utseende | `config/herdr-config.toml` |
 

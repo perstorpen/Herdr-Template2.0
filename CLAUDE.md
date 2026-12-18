@@ -33,7 +33,8 @@ shows them the CHANGELOG sections that are new to them. So for every change peop
 | Part | Files |
 |---|---|
 | Installing | `install.sh`, `lib/claude-install.md` (what Claude follows), `lib/merge-settings.js`, `config/settings.template.json` |
-| The tabs | `start.sh` |
+| The tabs, and a space per project (`nytt projekt`) | `start.sh` (`--space`), `hooks/project.js` |
+| Saving the chats on GitHub (`spara chattar`, `hämta chattar`, the Stop hook) | `chats/chats.js` |
 | To Do List and `to do` | `todo/todo.js` |
 | Kontroll and `kontroll genomgång` | `kontroll/kontroll.js` |
 | Status line, counter, update notice | `statusline/statusline.js` |

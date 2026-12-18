@@ -32,6 +32,14 @@ SKRIV I EN CHATT
                            meddelande blir flera punkter.
   do list                  Chatten gör alla punkter du har gjort lila på listan.
   gör punkt 3              Chatten gör punkt 3 på listan (vilket nummer som helst).
+  nytt projekt <namn>      Startar ett nytt projekt i mappen ~/projekt/<namn>, i en egen space i herdr med alla flikar.
+                           Byt mellan projekten i listan över spaces. Kostar inga tokens.
+  öppna projekt <namn>     Öppnar ett projekt du redan har.  projekt  visar alla dina projekt.
+  spara chattar            Sparar alla chattar i ditt privata GitHub-repo claude-chattar, ett projekt per rad under
+                           Releases. Det sker också av sig självt, högst var 20:e minut, när en chatt har svarat.
+                           Logga in på GitHub en gång med  ! gh auth login  i en chatt. Kostar inga tokens.
+  hämta chattar            Hämtar alla sparade chattar till den här datorn, till exempel en ny dator. Öppna dem med
+                           /resume i projektets chattar.
   agent 2 <uppgift>        Uppgiften körs med 2 extra agenter. agent 0 betyder inga, agent rec låter chatten välja.
                            Utan kommandot väljer chatten själv och skriver först en rad som "Agenter: +1 – ...".
                            Medan agenter eller tester arbetar börjar chattens meddelande med en röd rad PÅGÅENDE.

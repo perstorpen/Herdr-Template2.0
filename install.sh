@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs Herdr-Template2.0 on this computer (Ubuntu, also in WSL on Windows):
-#   Node, Claude Code, herdr and Codex when they are missing, the template's settings for Claude Code (status line, hooks,
+#   Node, Claude Code, herdr, Codex and GitHub's gh (for saving the chats) when they are missing, the template's settings for Claude Code (status line, hooks,
 #   buttons), Codex's rules and the skill model-jobs, herdr's look, the command `herdr-template`, and on Windows the Nerd Font
 #   for the icons.
 # Safe to run again. A file it replaces is first kept in ~/.herdr-template-backups/<time>/.
@@ -11,6 +11,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 NODE_VERSION=26.13.0
+GH_VERSION=2.106.1
 FONT_VERSION=v3.5.1
 FONT_FACE='CaskaydiaMono NF'
 FONT_PREFIX=CaskaydiaMonoNerdFont-
@@ -105,6 +106,24 @@ install_herdr() {
   command -v herdr >/dev/null 2>&1 && return 0
   say "Installerar herdr"
   curl -fsSL https://herdr.dev/install.sh | sh
+}
+
+# GitHub's own tool gh, which saves the chats in the user's private repository (chats/chats.js). In ~/.local, checked
+# against the checksums gh publishes with each release. Logging in is the user's: gh auth login.
+install_gh() {
+  command -v gh >/dev/null 2>&1 && return 0
+  say "Installerar GitHubs verktyg gh $GH_VERSION i ~/.local"
+  local arch=amd64 name base
+  [ "$(uname -m)" = aarch64 ] && arch=arm64
+  name="gh_${GH_VERSION}_linux_$arch"
+  base="https://github.com/cli/cli/releases/download/v$GH_VERSION"
+  curl -fsSL "$base/$name.tar.gz" -o "$WORK/$name.tar.gz"
+  curl -fsSL "$base/gh_${GH_VERSION}_checksums.txt" -o "$WORK/gh-checksums.txt"
+  (cd "$WORK" && grep " $name.tar.gz\$" gh-checksums.txt | sha256sum -c --quiet -) || fail "gh stämde inte med sin kontrollsumma och installerades inte."
+  mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
+  tar -xzf "$WORK/$name.tar.gz" -C "$HOME/.local/opt"
+  ln -sfn "$HOME/.local/opt/$name/bin/gh" "$HOME/.local/bin/gh"
+  hash -r
 }
 
 # herdr writes its own hook into Claude's settings, so it knows which chats work and which wait.
@@ -206,6 +225,7 @@ add_local_bin_to_path
 install_node
 install_claude
 install_herdr
+install_gh
 apply_settings
 connect_herdr_to_claude
 install_codex
@@ -217,5 +237,6 @@ cat <<EOF
    2. Starta mallen på en mapp:   herdr-template ~/mitt-projekt
    3. Första gången loggar du in på ditt Claude-konto i en av chattarna, och svarar ja på frågan om du litar på mappen.
    4. För fliken Codex, en gång:   codex login   (ditt ChatGPT-konto; utan det står fliken och väntar)
+   5. För att chattarna sparas på GitHub, en gång:   gh auth login   (ditt GitHub-konto; utan det sparas de bara här)
    Skriv info i en chatt för att se alla kommandon.
 EOF

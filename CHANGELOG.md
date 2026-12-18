@@ -2,6 +2,14 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.6.0 – 2026-12-18
+
+- **Projekt med ett ord**: skriv `nytt projekt <namn>` i en chatt. Ett nytt projekt startar i mappen `~/projekt/<namn>`, i en egen space i herdr med alla flikar och chattarna igång. Byt mellan projekten i listan över spaces.
+- `öppna projekt <namn>` öppnar ett projekt du redan har, och `projekt` visar alla.
+- **Chattarna sparas på GitHub** av sig själva, i ditt eget privata repo `claude-chattar`. Under Releases där har varje projekt en egen rad.
+- `spara chattar` sparar direkt och säger hur det gick. `hämta chattar` hämtar tillbaka allt, till exempel på en ny dator.
+- Kör `uppdatera`, och sedan en gång `! gh auth login` i en chatt för att logga in på GitHub. Utan det fungerar allt annat som förut.
+
 ## 2.5.0 – 2026-12-17
 
 - En ny flik, **Codex**: ditt eget Codex-fönster (OpenAI) i samma mapp som chattarna. Du skriver där som i en chatt, och det startar egna hjälpagenter när ett uppdrag går att dela upp.
