@@ -479,6 +479,9 @@ const byHeat = (heat, text) => `\x1b[38;2;${heatColour(heat).join(';')}m${text}\
 // Session and week: green up to 50 %, yellow at about 63 %, nearly red at 80 %, fully red from 85 %.
 const limitHeat = pct => clamp01((pct - 50) / 35);
 // The context, by the tokens in it: green up to 250k, then towards yellow, fully red from 400k.
+// 400k is where a chat should be compacted, so the context is shown as tokens against it, with no percentage and
+// without the model's whole window (2026-12-18).
+const CONTEXT_LIMIT = 400e3;
 const contextHeat = inContext => clamp01((inContext - 250e3) / 150e3);
 
 function bar(pct, heat) {
@@ -598,14 +601,13 @@ function render(input, ledger) {
   if (newer) first.push(c.yellow(c.bold(`⬆ Ny version ${newer}: skriv uppdatera`)));
 
   const ctx = input.context_window || {};
-  const pct = typeof ctx.used_percentage === 'number' ? Math.round(ctx.used_percentage) : 0;
   const now = ctx.current_usage || {};
   const inContext = (now.input_tokens || 0) + (now.cache_creation_input_tokens || 0) + (now.cache_read_input_tokens || 0);
   // The month sits beside the context, where the line has room.
   const monthList = months(ledger);
   try { writeMonths(monthList); } catch { /* the line still shows */ }
   const second = [
-    `${c.dim(`${ICON.context} Kontext`)} ${bar(pct, contextHeat(inContext))} ${byHeat(contextHeat(inContext), `${pct}%`)} ${c.dim(`${tokens(inContext)}/${tokens(ctx.context_window_size || 0)}`)}`,
+    `${c.dim(`${ICON.context} Kontext`)} ${bar(inContext / CONTEXT_LIMIT * 100, contextHeat(inContext))} ${byHeat(contextHeat(inContext), `${tokens(inContext)}/${tokens(CONTEXT_LIMIT)}`)}`,
     monthSummary(monthList),
   ];
 
@@ -666,4 +668,4 @@ if (require.main === module && process.argv[2] === 'revalue') {
   try { main(); } catch (err) { process.stdout.write(`statusline: ${err.message}\n`); }
 }
 
-module.exports = { months, monthKey, responseValue, compareVersions, heatColour, limitHeat, contextHeat };
+module.exports = { months, monthKey, responseValue, compareVersions, heatColour, limitHeat, contextHeat, CONTEXT_LIMIT };

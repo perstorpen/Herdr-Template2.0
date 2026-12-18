@@ -172,7 +172,7 @@ test('shows every stat from a full session JSON', () => {
     context_window: { used_percentage: 34, context_window_size: 200000, current_usage: { input_tokens: 8000, cache_creation_input_tokens: 10000, cache_read_input_tokens: 50000, output_tokens: 900 } },
     rate_limits: { five_hour: { used_percentage: 12.4, resets_at: 4102444800 }, seven_day: { used_percentage: 92, resets_at: 4102444800 } },
   });
-  for (const expected of ['Opus 5.5 · high', 'myrepo \ue725 feature', '\uf017 1h 5m', '+12 −3', '34% 68.0k/200k', 'Chatt 3.0M', '2 chattar']) {
+  for (const expected of ['Opus 5.5 · high', 'myrepo \ue725 feature', '\uf017 1h 5m', '+12 −3', '68.0k/400k', 'Chatt 3.0M', '2 chattar']) {
     assert.ok(out.includes(expected), `missing "${expected}" in:\n${out}`);
   }
 });
@@ -596,6 +596,7 @@ test('the bars carry the fade colour', () => {
     rate_limits: { five_hour: { used_percentage: 20, resets_at: Date.now() / 1000 + 3600 } },
   };
   const r = spawnSync('node', [SRC], { input: JSON.stringify(input), env: envOf(s), encoding: 'utf8' });
-  assert.ok(r.stdout.includes('\x1b[38;2;197;15;31m40%'), 'the context at 400k is red');
+  assert.ok(r.stdout.includes('\x1b[38;2;197;15;31m400k/400k'), 'the context at 400k is red, shown against 400k');
+  assert.ok(!r.stdout.includes('40%') && !r.stdout.includes('/1.0M'), 'no percentage and no model window for the context');
   assert.ok(r.stdout.includes('\x1b[38;2;19;161;14m20%'), 'the session at 20 % is green');
 });

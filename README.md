@@ -258,7 +258,7 @@ Mallen färgar också dina egna meddelanden gröna och skriver **✔ KLAR** när
 | Rad | Visar |
 |---|---|
 | 1 | Modellen och effort, mappen och git-grenen, **Uppdrag**, och rader som lagts till och tagits bort. Uppdrag är tiden chatten har jobbat med det du senast skrev: den stannar när chatten är färdig och står kvar tills du skriver något nytt. |
-| 2 | **Kontext**: hur full chatten är. Blir den full, tryck `/compact`. **Månad**: tokens och dollar den här kalendermånaden. |
+| 2 | **Kontext**: hur många tokens chatten har, mot 400k (till exempel `113k/400k`). Närmar den sig 400k, tryck `/compact`. **Månad**: tokens och dollar den här kalendermånaden. |
 | 3 | **Session** (5 timmar) och **Vecka**: hur mycket av abonnemanget som är använt och när det fylls på. `prognos` är var veckan landar i nuvarande takt. |
 | 4 | **Totalt**: alla tokens sedan installationen, i dollar och i kylvatten för datahallen. **Chatt**: bara den här chatten. |
 

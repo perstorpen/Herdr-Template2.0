@@ -2,6 +2,10 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.9.1 – 2026-12-18
+
+- **Kontext** i statusraden visar nu bara tokens mot 400k, till exempel `113k/400k`. Procenten är borta: den räknades mot en annan gräns och stämde inte med siffrorna bredvid. Stapeln fylls mot 400k och färgen går som förut från grönt till helt rött vid 400k.
+
 ## 2.9.0 – 2026-12-18
 
 - **Agentrutan**: en ruta med blå ram i sidopanelen, precis ovanför new och menu. Den visar hela tiden hur många chattar, Opus-hjälpare och Astra-hjälpare som arbetar, och vilken chatt var och en hör till. Den uppdateras varannan sekund och visar aldrig en gissning: kan något inte läsas står det så.
