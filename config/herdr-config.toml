@@ -1,13 +1,70 @@
-# herdr's look in the template: a black background, the gruvbox colours, and Tab to go to the next tab.
+# herdr's look in the template: a deep navy, a blue accent, Claude in orange and red for an agent that waits on you, after the
+# preview of "Asks for Herdr". The terminal panes' background is Windows Terminal's: the installer gives the Ubuntu profile the
+# same navy (lib/set-terminal-font.js). Tab goes to the next tab.
 onboarding = false
 
 [theme]
-name = "gruvbox"
+name = "tokyo-night"
 auto_switch = false
 
 [theme.custom]
-panel_bg = "#000000"
-sidebar_bg = "#000000"
+sidebar_bg = "#0d1526"
+panel_bg = "#0d1526"
+active_row_bg = "#1c2a47"
+selection_bg = "#24375c"
+accent = "#5b9cff"
+text = "#e6ecf7"
+subtext0 = "#9aa8c4"
+surface0 = "#16213a"
+surface1 = "#1f2d4d"
+surface_dim = "#111b30"
+overlay0 = "#90a2c2"
+overlay1 = "#9aa8c4"
+blue = "#5b9cff"
+red = "#ff786b"
+yellow = "#f5b53f"
+green = "#46c37b"
+peach = "#f26b3a"
+teal = "#38bdf8"
+mauve = "#a78bfa"
 
 [keys]
 next_tab = ["prefix+n", "tab"]
+
+[ui]
+accent = "#5b9cff"
+status_indicators = "symbols"
+pane_borders = "auto"
+show_agent_labels_on_pane_borders = true
+tab_bar_right_separator = "  ·  "
+tab_bar_right = [{ type = "zoom" }, { type = "datetime", format = "%H:%M" }]
+
+# Each agent as a card: its tab in bold with what it is doing, its space below. Waiting on you (blocked) in red. Idle stays
+# shown: some Claude questions are reported as idle.
+[ui.sidebar.agents]
+row_gap = 1
+rows = [
+  ["state_icon", { token = "tab", bold = true }, { token = "state_text", rules = [
+    { equals = "blocked", fg = "#ff786b", bold = true },
+    { equals = "working", fg = "#5b9cff" },
+    { equals = "done", fg = "#46c37b" },
+    { equals = "idle", fg = "#9aa8c4" },
+  ] }],
+  [{ token = "workspace", fg = "#9aa8c4" }, { token = "agent", fg = "#9aa8c4" }],
+]
+
+# Claude in its orange.
+[ui.sidebar.agents.rows_by_agent]
+claude = [
+  ["state_icon", { token = "tab", bold = true }, { token = "state_text", rules = [
+    { equals = "blocked", fg = "#ff786b", bold = true },
+    { equals = "working", fg = "#5b9cff" },
+    { equals = "done", fg = "#46c37b" },
+    { equals = "idle", fg = "#9aa8c4" },
+  ] }],
+  [{ token = "workspace", fg = "#9aa8c4" }, { token = "agent", fg = "#ff8050" }],
+]
+
+[ui.sidebar.spaces]
+row_gap = 1
+rows = [["state_icon", { token = "workspace", bold = true }], [{ token = "branch", fg = "#9aa8c4" }, "git_status"]]

@@ -2,6 +2,17 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.8.0 – 2026-12-18
+
+- **herdr har fått ett nytt utseende**: mörkt marinblått med blå markeringar, inspirerat av bilden till tillägget Asks for Herdr.
+  - Varje agent i sidopanelen visas som ett litet kort: fliken i fetstil och vad den gör i färg. Rött betyder att den väntar på dig, blått att den arbetar och grönt att den är klar.
+  - Claude står i orange.
+  - Det blir mer luft mellan raderna, och klockan syns längst till höger i flikraden.
+  - Delade rutor visar namnet på agenten som körs i dem.
+- **Terminalrutorna får samma marinblå bakgrund.** Installationen ställer in den i Ubuntu-profilen i Windows Terminal, tillsammans med teckensnittet.
+- Din gamla herdr-inställning sparas som säkerhetskopia, och herdr byter utseende direkt utan omstart.
+- Kör `uppdatera` för att få ändringarna.
+
 ## 2.7.1 – 2026-12-18
 
 - **Tiden i raden med Opus och Astra räknas nu från ditt meddelande som gav uppdraget tills allt är färdigt**, även alla agenter. Förut räknade chatten ibland bara från den sista lilla delen. En avisering om att en agent är klar, ett svar på en fråga eller en kommentar medan chatten arbetar startar inte om tiden.

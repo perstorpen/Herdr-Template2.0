@@ -141,6 +141,8 @@ apply_settings() {
   node "$REPO/lib/merge-settings.js" "$REPO/config/settings.template.json" "$HOME/.claude/settings.json" "$REPO" "$node" > "$merged"
   place "$merged" "$HOME/.claude/settings.json"
   place "$REPO/config/herdr-config.toml" "$HOME/.config/herdr/config.toml"
+  # A herdr that already runs takes the new look at once; one that does not reads it when it starts.
+  if command -v herdr >/dev/null 2>&1; then herdr server reload-config >/dev/null 2>&1 || true; fi
   mkdir -p "$DATA_DIR" "$HOME/.local/bin"
   ln -sfn "$REPO/start.sh" "$HOME/.local/bin/herdr-template"
   chmod +x "$REPO/start.sh"
@@ -205,17 +207,17 @@ set_terminal_font() {
     node "$REPO/lib/set-terminal-font.js" "$file" "$FONT_FACE" > "$changed"
     if [ -s "$changed" ]; then place "$changed" "$file"; fi
   done
-  [ "$found" -eq 1 ] || echo "   Hittade inga inställningar för Windows Terminal. Välj $FONT_FACE i profilen Ubuntu själv."
+  [ "$found" -eq 1 ] || echo "   Hittade inga inställningar för Windows Terminal. Ställ själv in teckensnittet $FONT_FACE och bakgrunden #0b1424 i Ubuntu-profilen."
 }
 
 setup_windows() {
   if ! command -v powershell.exe >/dev/null 2>&1; then
-    echo "   Inte Windows (eller WSL utan Windows), så teckensnittet hoppas över. Se README om ikonerna ser fel ut."
+    echo "   Inte Windows (eller WSL utan Windows), så teckensnittet och bakgrunden hoppas över. Se README om ikonerna ser fel ut."
     return 0
   fi
   local home
   home="$(wslpath -u "$(run_powershell '$env:USERPROFILE' | tr -d '\r')")"
-  say "Ställer in teckensnittet för ikonerna i Windows Terminal"
+  say "Ställer in teckensnittet och bakgrunden i Windows Terminal"
   install_font "$home" || echo "   Teckensnittet gick inte att installera. Se README, avsnittet om ikoner."
   set_terminal_font "$home"
 }
@@ -233,7 +235,7 @@ install_codex
 
 say "Klart!"
 cat <<EOF
-   1. Stäng terminalen och öppna den igen, så att teckensnittet och kommandona börjar gälla.
+   1. Stäng terminalen och öppna den igen, så att teckensnittet, bakgrunden och kommandona börjar gälla.
    2. Starta mallen på en mapp:   herdr-template ~/mitt-projekt
    3. Första gången loggar du in på ditt Claude-konto i en av chattarna, och svarar ja på frågan om du litar på mappen.
    4. För fliken Codex, en gång:   codex login   (ditt ChatGPT-konto; utan det står fliken och väntar)
