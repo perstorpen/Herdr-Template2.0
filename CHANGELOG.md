@@ -2,6 +2,10 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.9.5 – 2026-12-21
+
+- **Alltid svenska:** varje meddelande till en chatt påminner nu om att svara på svenska hela vägen, aldrig norska eller danska. En lång rapport hade glidit över till norska.
+
 ## 2.9.4 – 2026-12-21
 
 - **GPT-gräns:** en ny ruta under agentrutan visar hur mycket av ChatGPT-kontots 5-timmars- och veckogräns för Codex som är använt, och när båda nollställs.

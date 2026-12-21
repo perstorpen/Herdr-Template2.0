@@ -174,3 +174,11 @@ test('the user\'s message times are kept per chat, and a notification names them
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('every prompt and every notification says to write in Swedish, never Norwegian', () => {
+  for (const prompt of ['fixa knappen', 'vad gör den här?', 'agent 2 fixa knappen', '<task-notification>klar</task-notification>']) {
+    const context = contextFor(prompt);
+    assert.match(context, /in Swedish \(svenska\), from the first line to the last/, prompt);
+    assert.match(context, /Never Norwegian or Danish/, prompt);
+  }
+});

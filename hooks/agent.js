@@ -30,6 +30,9 @@ const STATUS = `Say unmistakably whether work is still going or everything is do
 - Only when everything is finished and checked, and nothing you started is still running, the final report begins with a \`diff\` code block holding one line: \`+ 100 % KLART: inget arbete pågår\`. Never write that line, or the word "klart", before that.
 - When that final report ends a task that took 3 minutes or more (from the user's message that gave the task until this report, with every agent done, checked with \`date\`: a notification, an answer to your question or a comment from the user while the task runs does not restart it, so count from the arrival time of the message that gave the task, the earliest one since the last final report; near 3 minutes, or in doubt, count it as more), its very last lines are one more \`diff\` code block holding one line: \`+ KLART · Opus ~N % · Astra ~M % (uppskattning, uppdraget tog X min)\`, X being that whole time: your estimate of how much of the work this chat and its forks (Opus) did and how much Codex agents (Astra) did, together 100 %.`;
 
+// Long reports drifted into Norwegian once (2026-12-21: "ikke", "feil", "funn" in a Swedish report), so every prompt says the language.
+const LANGUAGE = `Write every message to the user in Swedish (svenska), from the first line to the last, however long the report and also right after reading English or Norwegian text. Never Norwegian or Danish: "ikke, feil, funn, rettet, hvert, kun, omtrent, bare, også" are Norwegian; Swedish says "inte, fel, fynd, rättat, varje, endast, ungefär, bara, också". Read a long report over once before sending it and put every Norwegian word into Swedish.`;
+
 const FIRST_LINE = `Your very first output, before any tool call, is one line in Swedish: \`Agenter: +N – short reason\`, where N is the number of extra agents.`;
 
 const CHOOSING = `Choose how many extra agents suit the task, counting what really runs in parallel and what the extra cost buys. Often no fork is needed: a small fix, one connected change, or changes to the same files. Astra's share (below) holds all the same. If you must ask the user something first, write \`Agenter: väljs efter dina svar\` instead, and choose after the answer.`;
@@ -70,20 +73,22 @@ ${missionRule}
 ${amountRule(count)}
 ${FIRST_LINE}
 ${RUNNING}
-${STATUS}`;
+${STATUS}
+${LANGUAGE}`;
 }
 
 const DEFAULT_CONTEXT = `The user's standing rule, which is an explicit request for parallel agents when they help. If this message is only a question, an answer to your question, or a comment, reply as usual, with no extra agents and without the line below. If it asks for work, it is a task:
 ${CHOOSING}
 ${FIRST_LINE}
 ${RUNNING}
-${STATUS}`;
+${STATUS}
+${LANGUAGE}`;
 
 // A notification that background work ended (an agent, a test run) also comes as a prompt, and so does an agent's own
 // message (its final report, <agent-message>). It is no new task, so it gets no
 // new arrival time: the task's time counts from the user's message that gave it, not from the last small part.
 const isNotification = prompt => /^\s*(?:<task-notification>|\[SYSTEM NOTIFICATION|<agent-message[\s>])/.test(prompt);
-const NOTIFICATION = 'This is a notification about background work, not a message from the user and not a new task: the task\'s time still counts from the user\'s message that gave it.';
+const NOTIFICATION = 'This is a notification about background work, not a message from the user and not a new task: the task\'s time still counts from the user\'s message that gave it.' + ' ' + LANGUAGE;
 
 // The user's messages in this chat are kept with the time each came (the newest few, from the last day), so a notification can
 // name them again: after the conversation is compacted, the time of the message that gave the task may be gone from it.
