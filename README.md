@@ -143,8 +143,9 @@ eller **Tab**.
 I sidopanelen till vänster, under den första spacen och precis ovanför **new** och **menu**, ligger en ruta med blå ram
 som hela tiden visar vilka agenter som arbetar: hur många chattar, Opus-hjälpare och Astra-hjälpare (Codex) som är
 aktiva, och en rad per chatt med dess hjälpare (`Main Building Opus 1 Astra 1`, `arbetar` eller `väntar på dig`). Den
-uppdateras varannan sekund. En chatt räknas när herdr ser den arbeta eller vänta på dig, en Opus-hjälpare tills Claude
-Code har skrivit att den är klar, och en Astra-hjälpare medan Codex faktiskt körs i dess ruta. Står det
+uppdateras varannan sekund. En chatt räknas när herdr ser den arbeta eller vänta på dig. Om kommandon fortfarande körs i
+bakgrunden efter att chatten avslutat sin tur syns chatten kvar med antalet jobb, till exempel `Jobb 2`.
+En Opus-hjälpare räknas tills Claude Code har skrivit att den är klar och en Astra-hjälpare medan Codex körs i dess ruta. Står det
 `Läget går inte att läsa` har något inte gått att läsa, och då visas ingen gissning. Rutan blir så hög att den når ner
 till new/menu, 3–12 rader. Är fönstret högt så att det blir luft under rutan: dra raden med new och menu uppåt
 med musen. Rutan följer med när du flyttar raden.

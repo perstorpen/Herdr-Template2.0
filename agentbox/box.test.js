@@ -4,12 +4,13 @@ const assert = require('node:assert');
 const { render, start, sessionArg, ROWS, WIDTH } = require('./box.js');
 
 const width = row => [...row].length;
-const chat = (tab, more = {}) => ({ kind: 'claude', tab, status: 'working', busy: true, opus: 0, otherClaude: 0, astra: 0, ...more });
+const chat = (tab, more = {}) => ({ kind: 'claude', tab, status: 'working', busy: true, opus: 0, otherClaude: 0, astra: 0, jobs: 0, ...more });
 const state = (chats, unowned = { astra: 0 }) => ({
   chats,
   unowned,
-  totals: chats.reduce((sum, one) => ({ chats: sum.chats + 1, opus: sum.opus + one.opus, otherClaude: sum.otherClaude + one.otherClaude, astra: sum.astra + one.astra }),
-    { chats: 0, opus: 0, otherClaude: 0, astra: unowned.astra }),
+  totals: chats.reduce((sum, one) => ({ chats: sum.chats + 1, opus: sum.opus + one.opus, otherClaude: sum.otherClaude + one.otherClaude,
+    astra: sum.astra + one.astra, jobs: sum.jobs + one.jobs }),
+    { chats: 0, opus: 0, otherClaude: 0, astra: unowned.astra, jobs: 0 }),
 });
 
 test('the box always has the same height and width, so the line under it can stay flush', () => {
@@ -156,4 +157,21 @@ test('the loop ends once its session has not answered for the whole wait, and no
   clock = 160; await wait();
   assert.strictEqual(stopped, 1, 'gone for 110 ms');
   clearInterval(timer);
+});
+
+test('idle chats show running jobs and the summary omits zero jobs', () => {
+  const rows = render(state([chat('Byggprojekt', { status: 'idle', busy: false, jobs: 2 })]));
+  assert.match(rows[1], /Jb 2/);
+  assert.match(rows[2], /Byggprojekt Jobb 2/);
+  assert.doesNotMatch(render(state([chat('Test')])).join('\n'), /Jobb|Jb/);
+  const jobsOnly = state([]);
+  jobsOnly.totals.jobs = 2;
+  assert.doesNotMatch(render(jobsOnly).join('\n'), /Inga aktiva agenter/);
+});
+
+test('all four counts fit on a crowded chat row', () => {
+  const rows = render(state([chat('X', { status: 'idle', busy: false, opus: 12, otherClaude: 10, astra: 1, jobs: 2 })]));
+  assert.match(rows[1], /Jb 2/);
+  assert.match(rows[2], /Op12 Cl10 As1 Jb2/);
+  for (const row of rows) assert.equal(width(row), WIDTH);
 });

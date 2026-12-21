@@ -1,6 +1,5 @@
 'use strict';
-// Who is active, for the agent box (box.js): the Claude chats herdr sees working or waiting, their Opus (and other
-// Claude) helpers that have not finished, and the Codex helpers (Astra) codex-agent runs, each under the chat that made it.
+// Active chats, their Claude and Codex helpers, and commands still running after a turn.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,6 +25,36 @@ function foregroundProcesses(paneId) {
 
 function foregroundClaude(paneId) {
   return foregroundProcesses(paneId).find(p => p.name === 'claude')?.pid;
+}
+
+// A child may belong to any thread of the Claude process.
+function claudeShells(pid) {
+  const children = new Set();
+  for (const task of fs.readdirSync(`/proc/${pid}/task`)) {
+    const text = optional(() => fs.readFileSync(`/proc/${pid}/task/${task}/children`, 'utf8'), '');
+    for (const child of text.split(/\s+/)) if (child) children.add(child);
+  }
+  return [...children].map(child => optional(() => fs.readFileSync(`/proc/${child}/cmdline`, 'utf8'), '').split('\0').join(' ').trim())
+    .filter(Boolean);
+}
+
+function isJob(command) {
+  // Match the Bash tool wrapper. Other children can mention the snapshot directory too.
+  if (!/^(?:\S+\/)?(?:bash|zsh|sh)\s+-\w*c\s+/.test(command)) return false;
+  const wrapper = command.match(/\bsource\s+[^\n]*?\/shell-snapshots\/.*?\beval\s+['"]?\s*/s);
+  if (!wrapper) return false;
+  // A helper launch counts as Astra. Its name can also occur in ordinary command arguments.
+  const script = command.slice(wrapper.index + wrapper[0].length);
+  return !/(?:^|&&|\|\||[;\n])\s*(?:\S+\/)?codex-agent\s+run(?=\s|$)/.test(script);
+}
+
+function countJobs(pane, claudePid, chatShells) {
+  try {
+    const pid = claudePid(pane);
+    return pid ? chatShells(pid).filter(isJob).length : 0;
+  } catch {
+    return 0; // A missing or unreadable process affects only this pane.
+  }
 }
 
 function isCodex(process) {
@@ -144,7 +173,7 @@ function collectState({
   snapshot, codexState = {}, now = Date.now(),
   claudeDir = path.join(os.homedir(), '.claude'),
   codexRunsDir = path.join(DATA_DIR, 'codex-runs'),
-  claudePid = foregroundClaude, paneProcess = foregroundProcesses, processStartMs = linuxStartMs,
+  claudePid = foregroundClaude, paneProcess = foregroundProcesses, processStartMs = linuxStartMs, chatShells = claudeShells,
   readText = fs.readFileSync, listDir = fs.readdirSync,
   statMs = file => fs.statSync(file).mtimeMs,
 } = {}) {
@@ -166,7 +195,7 @@ function collectState({
     if (a.agent !== 'claude' && (a.agent !== 'codex' || helperPanes.has(a.pane_id))) continue;
     const hasSession = a.agent === 'claude' && typeof sessionId === 'string' && sessionId !== '';
     const existing = hasSession && sessions.get(sessionId);
-    const chat = existing?.chat ?? { kind: a.agent, sessionId, opus: 0, otherClaude: 0, astra: 0 };
+    const chat = existing?.chat ?? { kind: a.agent, sessionId, opus: 0, otherClaude: 0, astra: 0, jobs: 0 };
     if (!existing) candidates.push(chat);
     if (!existing || (!chat.busy && busy(a))) {
       Object.assign(chat, {
@@ -188,6 +217,10 @@ function collectState({
   for (const { chat, panes } of sessions.values()) {
     countClaude(chat, panes, projects, { listDir, readText, statMs, claudePid, processStartMs });
   }
+  // Pane processes are available even when herdr has no session ID for the chat.
+  for (const [pane, chat] of owners) {
+    if (chat.kind === 'claude' && !chat.busy) chat.jobs += countJobs(pane, claudePid, chatShells);
+  }
 
   const unowned = { astra: 0 };
   for (const [name, h] of helpers) {
@@ -203,14 +236,15 @@ function collectState({
     (owners.get(h.owner_pane) ?? unowned).astra++;
   }
 
-  const chats = candidates.filter(c => c.busy || c.opus || c.otherClaude || c.astra);
-  const totals = { chats: chats.length, opus: 0, otherClaude: 0, astra: unowned.astra };
+  const chats = candidates.filter(c => c.busy || c.opus || c.otherClaude || c.astra || c.jobs);
+  const totals = { chats: chats.length, opus: 0, otherClaude: 0, astra: unowned.astra, jobs: 0 };
   for (const chat of chats) {
     totals.opus += chat.opus;
     totals.otherClaude += chat.otherClaude;
     totals.astra += chat.astra;
+    totals.jobs += chat.jobs;
   }
   return { chats, totals, unowned };
 }
 
-module.exports = { collect, DATA_DIR };
+module.exports = { collect, DATA_DIR, claudeShells, isJob };

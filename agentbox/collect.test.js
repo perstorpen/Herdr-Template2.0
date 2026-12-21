@@ -18,7 +18,8 @@ function fixture(t, agents = [agent('a', 'idle', 's')]) {
   const snapshot = { agents, panes: [...agents],
     tabs: [{ tab_id: 'b-tab', label: 'Build' }], workspaces: [{ workspace_id: 'w', label: 'Work' }] };
   const options = { snapshot, claudeDir: root, codexRunsDir: root,
-    paneProcess: () => ({ name: 'codex' }), claudePid: pane => pane === 'a' ? 11 : 22, processStartMs: pid => pid === 11 ? 100000 : 200000 };
+    paneProcess: () => ({ name: 'codex' }), claudePid: pane => pane === 'a' ? 11 : 22, processStartMs: pid => pid === 11 ? 100000 : 200000,
+    chatShells: () => [] };
   function write(file, text) {
     const target = path.join(root, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -39,7 +40,7 @@ test('one busy Claude session across panes, with labels from the busy pane', t =
   meta('running', { model: 'opus' });
   const result = run();
   assert.deepEqual(result.chats, [{ kind: 'claude', sessionId: 's', paneId: 'b', tabId: 'b-tab',
-    tab: 'Build', workspace: 'Work', busy: true, status: 'blocked', opus: 1, otherClaude: 0, astra: 0 }]);
+    tab: 'Build', workspace: 'Work', busy: true, status: 'blocked', opus: 1, otherClaude: 0, astra: 0, jobs: 0 }]);
 });
 
 test('idle chat retains every depth and model, excluding finished, stale and absent sessions', t => {
@@ -53,7 +54,7 @@ test('idle chat retains every depth and model, excluding finished, stale and abs
   meta('gone', {}, 120, 'projects/p/gone');
   const result = run();
   assert.equal(result.chats[0].busy, false);
-  assert.deepEqual(result.totals, { chats: 1, opus: 2, otherClaude: 1, astra: 0 });
+  assert.deepEqual(result.totals, { chats: 1, opus: 2, otherClaude: 1, astra: 0, jobs: 0 });
   assert.deepEqual(run({ processStartMs: () => 102000 }).chats, []);
 });
 
@@ -97,7 +98,7 @@ test('newest assistant model overrides metadata and inherit follows the chat', t
   assert.equal(run().totals.opus, 1);
   meta('inherit');
   write('projects/p/s.jsonl', assistant('opus') + assistant('fable'));
-  assert.deepEqual(run().totals, { chats: 1, opus: 1, otherClaude: 2, astra: 0 });
+  assert.deepEqual(run().totals, { chats: 1, opus: 1, otherClaude: 2, astra: 0, jobs: 0 });
   write('projects/p/s.jsonl', assistant('opus'));
   assert.equal(run().totals.opus, 2);
 });
@@ -160,7 +161,7 @@ test('interactive helpers require busy Codex, missing owners count separately, p
   assert.deepEqual(result.chats.map(c => [c.kind, c.paneId, c.busy, c.astra]),
     [['claude', 'a', true, 1], ['codex', 'mine', true, 0], ['codex', 'exec', true, 0], ['codex', 'stopped', true, 0]]);
   assert.deepEqual(result.unowned, { astra: 2 });
-  assert.deepEqual(result.totals, { chats: 4, opus: 0, otherClaude: 0, astra: 3 });
+  assert.deepEqual(result.totals, { chats: 4, opus: 0, otherClaude: 0, astra: 3, jobs: 0 });
 });
 
 test('unavailable snapshot is unknown, failed reads and process lookups are unknown', t => {
@@ -203,4 +204,42 @@ test('a pane where codex runs beside its node starter counts as Codex', t => {
   const result = run({ codexState, paneProcess: () => [{ name: 'node', pid: 1 }, { name: 'codex', pid: 2 }] });
   assert.equal(result.totals.astra, 1);
   assert.equal(run({ codexState, paneProcess: () => [{ name: 'bash', pid: 3 }] }).totals.astra, 0, 'back at its shell: a dead run');
+});
+
+const shell = command => `/bin/bash -c source /home/u/.claude/shell-snapshots/snapshot-bash-1.sh 2>/dev/null || true && eval '${command}'`;
+
+test('an idle chat whose commands still run is active, one working already is not counted twice', t => {
+  const { run } = fixture(t, [agent('a', 'idle', 's'), agent('b', 'idle', 't'), agent('c', 'working', 'u')]);
+  const shells = { 11: [shell('tools/server.sh prepare'), shell('sleep 20'), 'node /some/mcp-server.js',
+    shell('codex-agent run fix @brief.md'), shell('cd /tmp && codex-agent run fix @brief.md')], 22: [shell('npm test')] };
+  const state = run({ claudePid: pane => ({ a: 11, b: 33, c: 22 })[pane], chatShells: pid => shells[pid] ?? [] });
+  assert.deepEqual(state.chats.map(c => [c.paneId, c.busy, c.jobs]), [['a', false, 2], ['c', true, 0]]);
+  assert.equal(state.totals.jobs, 2);
+});
+
+test('a pane whose commands cannot be read has none, and the rest of the box stays', t => {
+  const { run } = fixture(t, [agent('a', 'idle', 's'), agent('c', 'working', 'u')]);
+  assert.deepEqual(run({ chatShells: () => { throw Error('gone'); } }).chats.map(c => c.paneId), ['c']);
+  assert.deepEqual(run({ claudePid: () => null }).chats.map(c => c.paneId), ['c']);
+});
+
+test('the children of a real process are read from /proc', t => {
+  const { claudeShells } = require('./collect');
+  const { spawn } = require('node:child_process');
+  const child = spawn('sleep', ['5']);
+  t.after(() => child.kill());
+  assert.ok(claudeShells(process.pid).some(command => command === 'sleep 5'));
+});
+
+test('jobs need a pane but no session ID, and mentioning a helper does not launch one', t => {
+  const { run } = fixture(t, [agent('a', 'idle')]);
+  const result = run({ chatShells: () => [shell('echo codex-agent run && sleep 20'), shell('/bin/codex-agent run fix @brief.md')] });
+  assert.equal(result.totals.jobs, 1);
+  assert.equal(result.chats[0].jobs, 1);
+});
+
+test('other children mentioning the snapshot directory are not jobs', t => {
+  const { run } = fixture(t);
+  const result = run({ chatShells: () => ['node mcp.js --dir /tmp/shell-snapshots/', 'bash -c ls /tmp/shell-snapshots/'] });
+  assert.deepEqual(result.chats, []);
 });

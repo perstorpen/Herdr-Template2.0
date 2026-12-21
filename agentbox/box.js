@@ -48,19 +48,22 @@ const bottom = () => `╰${'─'.repeat(WIDTH - 2)}╯`;
 // What one chat is doing, in the few characters there are: its helpers, else its own state. Every count is kept: a long
 // form that does not fit gives way to a short one, never to a cut.
 function detail(chat, room) {
-  const counts = [['Opus', 'Op', chat.opus], ['Claude', 'Cl', chat.otherClaude], ['Astra', 'As', chat.astra]].filter(([, , n]) => n);
+  const counts = [['Opus', 'Op', chat.opus], ['Claude', 'Cl', chat.otherClaude], ['Astra', 'As', chat.astra], ['Jobb', 'Jb', chat.jobs]]
+    .filter(([, , n]) => n);
   if (!counts.length) {
     if (chat.status === 'blocked') return 'väntar på dig';
     return chat.kind === 'codex' ? 'Codex arbetar' : 'arbetar';
   }
   const long = counts.map(([name, , n]) => `${name} ${n}`).join(' ');
-  return long.length <= room ? long : counts.map(([, short, n]) => `${short} ${n}`).join(' ');
+  if (long.length <= room) return long;
+  const short = counts.map(([, label, n]) => `${label} ${n}`).join(' ');
+  return short.length <= room ? short : counts.map(([, label, n]) => `${label}${n}`).join(' ');
 }
 
 // The summary row: every kind's count, in the longest form that fits.
 function summary(totals) {
-  const kinds = [['Chatt', 'Ch', totals.chats], ['Opus', 'Op', totals.opus], ['Claude', 'Cl', totals.otherClaude], ['Astra', 'As', totals.astra]]
-    .filter(([name, , n]) => n || name !== 'Claude');
+  const kinds = [['Chatt', 'Ch', totals.chats], ['Opus', 'Op', totals.opus], ['Claude', 'Cl', totals.otherClaude], ['Astra', 'As', totals.astra],
+    ['Jobb', 'Jb', totals.jobs]].filter(([name, , n]) => n || !['Claude', 'Jobb'].includes(name));
   for (const [form, gap] of [[0, '  '], [0, ' '], [1, ' ']]) {
     const text = kinds.map(kind => `${kind[form]} ${kind[2]}`).join(gap);
     if (text.length <= INNER) return text;
@@ -82,7 +85,7 @@ function render(state, height = ROWS) {
     rows.push(line('Läget går inte att läsa'));
   } else {
     const { totals, chats, unowned } = state;
-    const helpers = totals.opus + totals.otherClaude + totals.astra;
+    const helpers = totals.opus + totals.otherClaude + totals.astra + (totals.jobs ?? 0);
     if (!totals.chats && !helpers) {
       rows.push(line('Inga aktiva agenter'));
     } else {
