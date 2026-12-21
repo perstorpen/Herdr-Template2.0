@@ -2,6 +2,10 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.9.4 – 2026-12-21
+
+- **GPT-gräns:** en ny ruta under agentrutan visar hur mycket av ChatGPT-kontots 5-timmars- och veckogräns för Codex som är använt, och när båda nollställs.
+
 ## 2.9.3 – 2026-12-21
 
 - **Agenter i en tabell:** när en chatt har startat sina hjälpare visar den en tabell med en rad per agent (Astra 1, Opus 1 …) och vad var och en gör. Står i skillen `model-jobs` och i regeln som följer med varje uppdrag.

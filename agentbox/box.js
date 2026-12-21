@@ -14,6 +14,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { cachedUsage, usageBox } = require('./usage.js');
 
 const ROWS = 7;                 // the box's height when nothing says otherwise, and the one `place` aims at
 const MIN_ROWS = 3;
@@ -103,6 +104,13 @@ function render(state, height = ROWS) {
   return rows;
 }
 
+// The agent box with the GPT limit box under it (usage.js), together as tall as the room: the limit box keeps its 4 rows and
+// the agent box takes the rest, still 3 rows at least, and both within herdr's 12.
+function boxRows(state, height = ROWS, usage = []) {
+  const agent = Math.max(MIN_ROWS, Math.min(MAX_ROWS - usage.length, height - usage.length));
+  return [...render(state, agent), ...usage];
+}
+
 function herdr(...args) {
   // With a session named, a socket inherited from the shell that started the box must not send it to another session.
   const env = { ...process.env };
@@ -175,7 +183,7 @@ function report() {
   if (!snapshot) return null;
   const space = snapshot.workspaces?.[0];
   if (!space) return null;
-  const rows = render(state, boxHeight(snapshot, space));
+  const rows = boxRows(state, boxHeight(snapshot, space), usageBox(cachedUsage(), { top, line, bottom }));
   // herdr drops a report whose seq isn't above the last one from this source, so seq follows the clock.
   seq = Math.max(seq + 1, Date.now());
   const unused = Array.from({ length: MAX_ROWS - rows.length }, (_, index) => ['--clear-token', `ab_${rows.length + index + 1}`]).flat();
@@ -192,7 +200,8 @@ function place() {
   const area = layoutArea(snapshot);
   const { file } = splitShare();
   if (!space || !area?.height || !file) throw new Error('hittar inte första arbetsytan, fönstrets höjd eller herdrs klientfil');
-  const lines = prefixRows(snapshot, space) + ROWS;
+  // A 7-row agent box, with the GPT limit box's rows under it when there is one.
+  const lines = prefixRows(snapshot, space) + ROWS + usageBox(cachedUsage(), { top, line, bottom }).length;
   const share = (lines + 0.5) / area.height;
   if (!(share > 0 && share < 1)) throw new Error(`fönstret är för lågt (${area.height} rader) för rutan`);
   const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -230,4 +239,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { render, report, start, boxHeight, sessionArg, ROWS, WIDTH, MIN_ROWS, MAX_ROWS };
+module.exports = { render, boxRows, line, top, bottom, report, start, boxHeight, sessionArg, ROWS, WIDTH, MIN_ROWS, MAX_ROWS };

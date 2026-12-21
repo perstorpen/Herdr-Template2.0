@@ -1,0 +1,91 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { readUsage, lastReading, usageBox, windowRow, cachedUsage } = require('./usage.js');
+const { boxRows, line, top, bottom, WIDTH, MAX_ROWS, MIN_ROWS } = require('./box.js');
+
+const frame = { top, line, bottom };
+// 2026-12-21 13:50 in Stockholm.
+const NOW = Date.parse('2026-12-21T12:50:00Z');
+const event = (limits, timestamp = '2026-12-21T12:45:07Z') => JSON.stringify({ timestamp, type: 'event_msg', payload: { type: 'token_count', rate_limits: limits } });
+const limits = (five, week) => ({ limit_id: 'codex', primary: { used_percent: five, window_minutes: 300, resets_at: Date.parse('2026-12-21T17:35:52Z') / 1000 },
+  secondary: { used_percent: week, window_minutes: 10080, resets_at: Date.parse('2026-12-27T16:18:03Z') / 1000 } });
+
+function sessions(files) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-'));
+  for (const [rel, text, mtime] of files) {
+    const file = path.join(root, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    if (mtime) fs.utimesSync(file, mtime / 1000, mtime / 1000);
+  }
+  return root;
+}
+
+test('the last reading in a log is the one used, and a cut first line is passed over', () => {
+  const text = `ff": 1}\n${event(limits(10, 40))}\n{"type":"other"}\n${event(limits(86, 45))}\n`;
+  const reading = lastReading(text);
+  assert.equal(reading.five.used, 86);
+  assert.equal(reading.week.used, 45);
+  assert.equal(reading.five.resetsAt, Date.parse('2026-12-21T17:35:52Z'));
+});
+
+test('a reading for another limit than codex is not taken', () => {
+  assert.equal(lastReading(event({ ...limits(50, 50), limit_id: 'other' })), null);
+});
+
+test('the newest log with a reading wins; a newer log without one is passed over', () => {
+  const root = sessions([
+    ['2026/12/20/rollout-a.jsonl', `${event(limits(20, 30))}\n`, NOW - 86400000],
+    ['2026/12/21/rollout-b.jsonl', `${event(limits(86, 45))}\n`, NOW - 60000],
+    ['2026/12/21/rollout-c.jsonl', '{"type":"session_meta"}\n', NOW],
+  ]);
+  assert.equal(readUsage(root).five.used, 86);
+});
+
+test('no sessions folder is no reading, and then no box', () => {
+  assert.equal(readUsage(path.join(os.tmpdir(), 'no-such-codex-sessions')), null);
+  assert.deepEqual(usageBox(null, frame, NOW), []);
+});
+
+test('the box says the per cent used and when each window resets, in Swedish time', () => {
+  const rows = usageBox(lastReading(event(limits(86.4, 45))), frame, NOW);
+  assert.equal(rows.length, 4);
+  for (const row of rows) assert.equal([...row].length, WIDTH);
+  assert.match(rows[0], /GPT-gräns · nollställs/);
+  assert.match(rows[1], /│ 5 h\s+86 %\s+18:35\s+│/);
+  assert.match(rows[2], /│ Vecka\s+45 %\s+sön 17:18\s+│/);
+});
+
+test('the per cent is rounded down, so 100 % shows only once the limit is reached', () => {
+  assert.match(windowRow('5 h', { used: 99.6, resetsAt: NOW + 1e6 }, NOW), / 99 %/);
+  assert.match(windowRow('5 h', { used: 100, resetsAt: NOW + 1e6 }, NOW), /100 %/);
+});
+
+test('a window whose reset has passed shows 0 % and a new period', () => {
+  const win = { used: 95, resetsAt: NOW - 1000 };
+  assert.match(windowRow('5 h', win, NOW), /0 %\s+ny period/);
+  assert.match(windowRow('Vecka', null, NOW), /okänt/);
+});
+
+test('the limit box takes 4 rows under the agent box, within herdr\'s 12', () => {
+  const usage = usageBox(lastReading(event(limits(86, 45))), frame, NOW);
+  const state = { totals: { chats: 0, opus: 0, otherClaude: 0, astra: 0, jobs: 0 }, chats: [], unowned: {} };
+  assert.equal(boxRows(state, 11, usage).length, 11);
+  assert.equal(boxRows(state, 20, usage).length, MAX_ROWS);
+  assert.equal(boxRows(state, 2, usage).length, MIN_ROWS + 4);
+  assert.match(boxRows(state, 11, usage)[6], /╰/);
+  assert.equal(boxRows(state, 9, []).length, 9);
+});
+
+test('the logs are read again only after 30 seconds', () => {
+  let reads = 0;
+  const read = () => { reads += 1; return null; };
+  cachedUsage(1e12, read); cachedUsage(1e12 + 1000, read);
+  assert.equal(reads, 1);
+  cachedUsage(1e12 + 31000, read);
+  assert.equal(reads, 2);
+});
