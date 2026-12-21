@@ -154,7 +154,7 @@ Under agentrutan ligger rutan **GPT-gräns · nollställs**. Den visar hur mycke
 använt: 5-timmarsgränsen (`5 h`) och veckogränsen (`Vecka`), och när var och en nollställs, till exempel
 `5 h    86 %   18:35` och `Vecka  45 %   sön 17:18`. Siffrorna läses ur Codex egna loggar (`~/.codex/sessions`), som Codex
 skriver vid varje svar, så de stämmer med senaste gången Codex användes. När en gräns har passerat sin tid står det
-`0 %   ny period`. Rutan tar 4 rader längst ner, och agentrutan får resten. Har Codex aldrig använts syns ingen gränsruta.
+`0 %   ny period`. Under 10 % kvar av 5-timmarsgränsen vägrar `codex-agent` att starta Codex-agenter, och Opus tar delen i stället. Rutan tar 4 rader längst ner, och agentrutan får resten. Har Codex aldrig använts syns ingen gränsruta.
 
 ### Kommandon
 

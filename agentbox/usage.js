@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const SESSIONS = path.join(os.homedir(), '.codex', 'sessions');
+const SESSIONS = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'sessions');
 const DAYS = 7;                 // a session started up to a week ago may still be the one writing
 const FILES = 5;                // the newest logs looked through for a reading
 const TAIL = 512 * 1024;        // the end of a log, where its newest reading is
@@ -62,7 +62,7 @@ function lastReading(text) {
   return null;
 }
 
-// The account's limits as the newest Codex log says, or null when there is none.
+// The account's limits as the newest reading in Codex's logs says, or null when there is none.
 function readUsage(root = SESSIONS) {
   const files = [];
   for (const dir of dayDirs(root)) {
@@ -74,10 +74,16 @@ function readUsage(root = SESSIONS) {
     }
   }
   files.sort((a, b) => b.at - a.at);
+  // A log may be written after its last reading (a typed message waiting for its answer), so the newest reading among the
+  // newest logs wins, by its own time, not the log's.
+  let newest = null;
   for (const { file } of files.slice(0, FILES)) {
-    try { const reading = lastReading(tail(file)); if (reading) return reading; } catch { /* passed over */ }
+    try {
+      const reading = lastReading(tail(file));
+      if (reading && (!newest || (reading.at ?? 0) > (newest.at ?? 0))) newest = reading;
+    } catch { /* passed over */ }
   }
-  return null;
+  return newest;
 }
 
 let cache = null;
@@ -111,4 +117,4 @@ function usageBox(usage, frame, now = Date.now()) {
     frame.line(windowRow('Vecka', usage.week, now)), frame.bottom()];
 }
 
-module.exports = { readUsage, cachedUsage, lastReading, usageBox, windowRow, SESSIONS };
+module.exports = { readUsage, cachedUsage, lastReading, usageBox, windowRow, resetText, SESSIONS };

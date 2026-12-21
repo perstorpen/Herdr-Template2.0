@@ -300,3 +300,26 @@ test('--with-changes commits only the lead’s inputs before the pane runs', t =
   assert.strictEqual(second.status, 0, second.stderr);
   assert.strictEqual(git(dir, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'HEAD'));
 });
+
+test('under 10 % left of the 5-hour limit, start, ask and run are refused before anything is made', () => {
+  const { limitRefusal } = require('./codex-agent');
+  const now = Date.parse('2026-12-21T15:30:00Z');
+  const reset = now + 3 * 3600 * 1000;
+  assert.strictEqual(limitRefusal(null, now), null);
+  assert.strictEqual(limitRefusal({ five: { used: 90, resetsAt: reset } }, now), null);
+  assert.match(limitRefusal({ five: { used: 98, resetsAt: reset } }, now), /bara 2 % kvar \(nollställs 19:30\)/);
+  assert.strictEqual(limitRefusal({ five: { used: 100, resetsAt: now - 1000 } }, now), null, 'a window whose reset passed has started over');
+
+  const root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'limit-'));
+  const day = path.join(root, '2026', '12', '21');
+  fs.mkdirSync(day, { recursive: true });
+  const resetsAt = Math.floor(Date.now() / 1000) + 3600;
+  fs.writeFileSync(path.join(day, 'rollout-x.jsonl'), `${JSON.stringify({ timestamp: new Date().toISOString(), payload: { type: 'token_count',
+    rate_limits: { limit_id: 'codex', primary: { used_percent: 98, resets_at: resetsAt }, secondary: { used_percent: 40, resets_at: resetsAt + 86400 } } } })}\n`);
+  for (const args of [['start', 'x'], ['ask', 'x', 'hej'], ['run', 'x', 'hej']]) {
+    const out = cli(args, { ...process.env, CODEX_SESSIONS_DIR: root, HERDR_ENV: '', HERDR_PANE_ID: '' });
+    assert.strictEqual(out.status, 1, args[0]);
+    assert.match(out.stderr, /5-timmarsgräns har bara 2 % kvar/, args[0]);
+  }
+  fs.rmSync(root, { recursive: true, force: true });
+});

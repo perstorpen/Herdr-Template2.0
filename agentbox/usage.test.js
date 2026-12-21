@@ -46,6 +46,14 @@ test('the newest log with a reading wins; a newer log without one is passed over
   assert.equal(readUsage(root).five.used, 86);
 });
 
+test('the newest reading wins by its own time, even when an older reading sits in a log written later', () => {
+  const root = sessions([
+    ['2026/12/21/rollout-a.jsonl', `${event(limits(50, 40), '2026-12-21T12:00:00Z')}\n{"type":"user_message"}\n`, NOW],
+    ['2026/12/21/rollout-b.jsonl', `${event(limits(95, 45), '2026-12-21T13:00:00Z')}\n`, NOW - 60000],
+  ]);
+  assert.equal(readUsage(root).five.used, 95);
+});
+
 test('no sessions folder is no reading, and then no box', () => {
   assert.equal(readUsage(path.join(os.tmpdir(), 'no-such-codex-sessions')), null);
   assert.deepEqual(usageBox(null, frame, NOW), []);

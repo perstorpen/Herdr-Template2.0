@@ -143,6 +143,25 @@ function ui() {
   setInterval(draw, 3000);
 }
 
+// The ChatGPT limit comes first (a chat once started Codex helpers with 98 % of it used): with under 10 % of the 5-hour window left, no Codex agent is started and none is given a
+// new task; Opus does the part instead. The limit is read from Codex's own session logs, as the GPT limit box in herdr's
+// sidebar reads it (agentbox/usage.js). No reading, or a window whose reset has passed, is no refusal.
+const { readUsage, resetText } = require('../agentbox/usage.js');
+const MIN_LEFT = 10;
+function limitRefusal(usage, now = Date.now()) {
+  const five = usage && usage.five;
+  if (!five || now >= five.resetsAt) return null;
+  const left = Math.max(0, 100 - five.used);
+  if (left >= MIN_LEFT) return null;
+  return `ChatGPT:s 5-timmarsgräns har bara ${Math.floor(left)} % kvar (nollställs ${resetText(five.resetsAt, now)}). Under ${MIN_LEFT} % kvar startas ingen Codex-agent och ingen får ett nytt uppdrag: låt Opus göra delen (chatten själv eller en fork) och säg det i rapporten.`;
+}
+function checkLimit() {
+  let usage = null;
+  try { usage = readUsage(process.env.CODEX_SESSIONS_DIR || undefined); } catch { /* no reading is no refusal */ }
+  const refusal = limitRefusal(usage);
+  if (refusal) die(refusal);
+}
+
 function checkName(name) {
   if (!name || !NAME.test(name) || name === LEAD) die('ge ett namn: små bokstäver, siffror, - eller _, högst 32 tecken, börjar med en bokstav');
 }
@@ -167,6 +186,7 @@ function makeHelper(name, repo) {
 }
 
 function start(args) {
+  checkLimit();
   needHerdr();
   const folder = flag(args, '--repo');
   const name = args[0];
@@ -257,6 +277,7 @@ function execCommand({ dir, schema, report, prompt, exitFile, resume }) {
 }
 
 function runTask(args) {
+  checkLimit();
   needHerdr();
   const folder = flag(args, '--repo');
   const minutes = Number(flag(args, '--timeout', '60'));
@@ -335,6 +356,7 @@ function read([name, lines = '120']) {
 }
 
 function ask(args) {
+  checkLimit();
   needHerdr();
   const minutes = Number(flag(args, '--timeout', '60'));
   const [name, ...rest] = args;
@@ -408,4 +430,4 @@ if (require.main === module) {
   try { cmds[cmd](args); } catch (e) { die((e.stderr || e.message || String(e)).trim()); }
 }
 
-module.exports = { load, save, leadArgs, uiText, NAME, execCommand, REPORT_SCHEMA, readReport, shouldResume };
+module.exports = { load, save, leadArgs, uiText, NAME, execCommand, REPORT_SCHEMA, readReport, shouldResume, limitRefusal, MIN_LEFT };

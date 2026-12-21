@@ -1,6 +1,6 @@
 ---
 name: model-jobs
-description: How a Claude chat leads a task with helpers, and which jobs go to a Codex helper (GPT-6.3-Astra, medium effort; Astra does about half the work) and which stay with Claude (Opus 5.5). Read it before splitting a task into agents, before a bug hunt (felsökning), a review of a finished change, a refactor or migration, a hard bug that resisted one attempt, or whenever the user asks whether Codex/Astra or Claude/Opus should do something.
+description: How a Claude chat leads a task with helpers, and which jobs go to a Codex helper (GPT-6.3-Astra, medium effort; Astra does about half the work, as far as the ChatGPT limit allows; under 10 % left of the 5-hour limit no Codex agent) and which stay with Claude (Opus 5.5). Read it before splitting a task into agents, before a bug hunt (felsökning), a review of a finished change, a refactor or migration, a hard bug that resisted one attempt, or whenever the user asks whether Codex/Astra or Claude/Opus should do something.
 ---
 
 # Leading a task with Opus and Astra
@@ -89,6 +89,20 @@ they route by kind of job, as below.
   `AGENTS.md` is kept short: only what it cannot see in the code, tests and docs.
 - **In a hunt or a review, ask for findings, not fixes**: each with file and line, how to see it happen, how sure, how bad.
   About one in four of its findings was a false alarm in the benchmarks: reproduce each before anything is changed or said.
+
+## When the ChatGPT limit runs low
+
+Every Codex agent, the Codex window's own too, uses one ChatGPT limit: a 5-hour window and a week. Five helpers at once have
+used most of a 5-hour window in about ten minutes, so the limit is looked at, not assumed. The GPT limit box in herdr's
+sidebar shows it (`5 h`, `Vecka`, and when each resets).
+
+- **Under 10 % left of the 5-hour limit: no Codex agent.** `codex-agent start`, `ask` and `run` refuse and say how much is
+  left and when it resets. Opus does Astra's parts, the lead or a fork, and the share line says what really happened. Astra's
+  half is what the limit allows.
+- **10 % or more: give Astra what fits.** Fewer helpers when little is left; one bounded review rather than five builders.
+- **While helpers run:** when the box nears 10 %, the lead hands the remaining parts to Opus before the window runs dry,
+  rather than leaving a helper to stop halfway without a report.
+- The week has no rule of its own; when under 10 % of it is left, the report says so.
 
 ## Cost and effort
 

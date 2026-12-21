@@ -26,6 +26,8 @@ releases, whatever they say: the chat that started it does that. The skill `mode
   (`git worktree add ~/codex-worktrees/<name> -b codex/<name> HEAD`), is told it is role B, and gets the goal, what done means
   (the check that proves it), its files, what to reuse and what to report. Take each part in as it lands: read it and run its
   tests yourself. Once they run, show the user who does what in a table: one row per helper with its part in plain words, and a part a helper refused, with who took it instead, on its row.
+- **The ChatGPT limit comes first:** with under 10 % of the 5-hour limit left, make no sub-agents and give them no new task;
+  do the part yourself or tell the user it waits until the limit resets.
 - **The To Do List:** "to do <text>" means `node __REPO__/todo/todo.js add "<text>"` and nothing else; "do list" means the
   purple items of `node __REPO__/todo/todo.js list`, each with `todo.js start <n>` when begun and `todo.js done <n>` when done.
   Green is the user's alone.
