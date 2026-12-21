@@ -32,13 +32,24 @@ Much of it is vendors and small tests, so read it as a leaning, and let what you
 4. **Start them, then work too.** Codex helpers with `codex-agent run <name> @<brief file>` in the background (add
    `--with-changes` when it needs the uncommitted work of the folder), forks in one
    message. The lead does its own part meanwhile, or prepares the next brief.
+   **Once they run, the user is shown who does what in a table**, one row per agent, numbered by model, with its part in
+   plain words, for example:
+
+   | Agent | Part |
+   |---|---|
+   | Astra 1 | The data rules: weight, spreads, placement |
+   | Astra 2 | The browser code: crashes, missing texts, phone CSS |
+   | Opus 1 | Access and undo (Astra refused it as security work) |
+   | Opus 2 | Clicks through every page per role, PC and phone |
+
+   A part one model refused, and who took it instead, is said on its row.
 5. **Take each part in as it lands**, not all at the end: read every changed line, run its tests, then bring it in. A helper's
    "done" or a passing exit code is no proof. A helper whose base has moved gets the new work applied before it goes on.
    A follow-up to the same helper (`run` again with the same name) goes on in its session, which costs less than a new one.
 6. **The other model checks.** Each model catches more in the other's work than in its own: what Opus built, an Astra helper
    reviews before it goes out; what Astra built, the lead reads and tests. A review gives findings with how to see each one
    happen, and only what reproduces is fixed.
-7. **The report** to the user says what each helper did.
+7. **The report** to the user says what each helper did, agent by agent as in the table.
 
 ## Who does what
 
