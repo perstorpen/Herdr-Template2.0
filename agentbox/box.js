@@ -1,23 +1,26 @@
 #!/usr/bin/env node
 'use strict';
 // The first space shows $ab_1 … $ab_12 as sidebar rows. The box fills the space above "new"/"menu"
-// within 3–12 rows. Herdr stores the divider position as a share of the window height in
+// within 5–12 rows. Herdr stores the divider position as a share of the window height in
 // ~/.local/state/herdr/client-shell/local-*.json. A client reads it on attach.
+// Its first two rows are the total: one number, every chat and every helper. It is built together with the agent box,
+// sharing its edge, since a box of its own would take one more of the 12 rows from the list of chats.
 //
 // collect.js decides who is active. herdr-template (start.sh) starts one box per herdr session, in the background; it
 // reports every two seconds, and the tokens expire soon after, so the box goes away when it stops instead of showing an old
 // state. It ends by itself when its session has not answered for ten minutes.
 //   node box.js run [--session <name>]     the loop (start.sh runs it)
 //   node box.js once [--session <name>]    report once and print the box, for a test by hand
-//   node box.js place [--session <name>]   put the line under the spaces right under a 7-row box (read when herdr attaches)
+//   node box.js place [--session <name>]   put the line under the spaces right under an 8-row box (read when herdr attaches)
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { cachedUsage, usageBox } = require('./usage.js');
 
-const ROWS = 7;                 // the box's height when nothing says otherwise, and the one `place` aims at
-const MIN_ROWS = 3;
+const ROWS = 8;                 // the box's height when nothing says otherwise, and the one `place` aims at: with the GPT limit box all 12
+const TOTAL_ROWS = 2;           // the total's title and its number, above the agent box's own rows
+const MIN_ROWS = 5;             // the total, then the agent box's title, one row and its lower edge
 const MAX_ROWS = 12;
 const ABOVE = 2;                // the spaces header and the line under it
 const CLIENT_DIR = path.join(os.homedir(), '.local', 'state', 'herdr', 'client-shell');
@@ -45,6 +48,12 @@ const fit = (text, width) => {
 const line = text => `│ ${fit(text, INNER)} │`;
 const top = title => `╭─ ${title} ${'─'.repeat(WIDTH - 5 - [...title].length)}╮`;
 const bottom = () => `╰${'─'.repeat(WIDTH - 2)}╯`;
+// The edge two boxes built together share: the lower one's title in it.
+const divider = title => `├─ ${title} ${'─'.repeat(WIDTH - 5 - [...title].length)}┤`;
+
+// Every agent there is now, as one number: the chats, and the helpers of each kind. A command a chat still runs (Jobb) is
+// no agent.
+const totalAgents = totals => totals.chats + totals.opus + totals.otherClaude + totals.astra;
 
 // What one chat is doing, in the few characters there are: its helpers, else its own state. Every count is kept: a long
 // form that does not fit gives way to a short one, never to a cut.
@@ -81,7 +90,7 @@ function chatRow(chat) {
 // The box's rows from collect()'s answer; null means herdr could not be read, which the box says rather than show zero.
 function render(state, height = ROWS) {
   height = Math.max(MIN_ROWS, Math.min(MAX_ROWS, height));
-  const rows = [top('Aktiva agenter')];
+  const rows = [top('Agenter totalt'), line(state ? String(totalAgents(state.totals)) : '?'), divider('Aktiva agenter')];
   if (!state) {
     rows.push(line('Läget går inte att läsa'));
   } else {
@@ -93,7 +102,7 @@ function render(state, height = ROWS) {
       rows.push(line(summary(totals)));
       const lines = chats.map(chatRow);
       if (unowned?.astra) lines.push(chatRow({ tab: 'okänd chatt', astra: unowned.astra, opus: 0, otherClaude: 0 }));
-      const room = height - 3;
+      const room = height - TOTAL_ROWS - 3;
       const shown = lines.length > room ? (room > 0 ? [...lines.slice(0, room - 1), `+${lines.length - room + 1} till`] : []) : lines;
       rows.push(...shown.map(line));
     }
@@ -105,7 +114,7 @@ function render(state, height = ROWS) {
 }
 
 // The agent box with the GPT limit box under it (usage.js), together as tall as the room: the limit box keeps its 4 rows and
-// the agent box takes the rest, still 3 rows at least, and both within herdr's 12.
+// the agent box takes the rest, still 5 rows at least, and both within herdr's 12.
 function boxRows(state, height = ROWS, usage = []) {
   const agent = Math.max(MIN_ROWS, Math.min(MAX_ROWS - usage.length, height - usage.length));
   return [...render(state, agent), ...usage];
@@ -193,14 +202,14 @@ function report() {
 }
 
 // Writes the share that leaves a box of ROWS rows into the client's own file, for the window as it is now. A client reads it
-// when it attaches; dragging the line afterwards changes it again, and the box follows within 3–12 rows.
+// when it attaches; dragging the line afterwards changes it again, and the box follows within 5–12 rows.
 function place() {
   const snapshot = herdr('api', 'snapshot').snapshot;
   const space = snapshot.workspaces?.[0];
   const area = layoutArea(snapshot);
   const { file } = splitShare();
   if (!space || !area?.height || !file) throw new Error('hittar inte första arbetsytan, fönstrets höjd eller herdrs klientfil');
-  // A 7-row agent box, with the GPT limit box's rows under it when there is one.
+  // An agent box of ROWS rows, with the GPT limit box's rows under it when there is one.
   const lines = prefixRows(snapshot, space) + ROWS + usageBox(cachedUsage(), { top, line, bottom }).length;
   const share = (lines + 0.5) / area.height;
   if (!(share > 0 && share < 1)) throw new Error(`fönstret är för lågt (${area.height} rader) för rutan`);
@@ -239,4 +248,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { render, boxRows, line, top, bottom, report, start, boxHeight, sessionArg, ROWS, WIDTH, MIN_ROWS, MAX_ROWS };
+module.exports = { render, boxRows, totalAgents, line, top, bottom, report, start, boxHeight, sessionArg, ROWS, WIDTH, MIN_ROWS, MAX_ROWS };

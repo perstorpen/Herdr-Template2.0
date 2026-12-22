@@ -2,6 +2,10 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.10.0 – 2026-12-22
+
+- **Agenter totalt:** överst i agentrutan står nu en siffra med alla agenter som arbetar just nu, chattar och hjälpare tillsammans. Listan över chattar under blir två rader kortare; finns det fler chattar än som ryms står det "+N till".
+
 ## 2.9.6 – 2026-12-21
 
 - **GPT-gränsen spärrar:** när mindre än 10 % av ChatGPT-kontots 5-timmarsgräns är kvar vägrar `codex-agent` att starta en Codex-agent eller ge den ett nytt uppdrag, och säger när gränsen nollställs. Opus tar då delen. Regeln står också i skillen `model-jobs` och i texten som följer med varje uppdrag.

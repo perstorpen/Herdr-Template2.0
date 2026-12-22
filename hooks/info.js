@@ -18,8 +18,9 @@ FLIKARNA
                                                      Logga in en gång med  codex login  i Ubuntu.
 
 AGENTRUTAN
-  I sidopanelen, under den första spacen och precis ovanför new/menu: hur många chattar, Opus-hjälpare och
-  Astra-hjälpare (Codex) som arbetar just nu, och vilken chatt var och en hör till. Den uppdateras varannan sekund.
+  I sidopanelen, under den första spacen och precis ovanför new/menu: överst en siffra med alla agenter totalt
+  (chattar och hjälpare), sedan hur många chattar, Opus-hjälpare och Astra-hjälpare (Codex) som arbetar just nu,
+  och vilken chatt var och en hör till. Den uppdateras varannan sekund.
 
 TO DO LIST
   Färgerna   Vit: inte påbörjad.  Lila: görs vid nästa "do list".  Gul: en chatt jobbar på den.
