@@ -4,15 +4,34 @@ const assert = require('node:assert');
 const path = require('path');
 const { spawnSync, execFileSync } = require('child_process');
 const fs = require('node:fs');
-const { load, save, leadArgs, uiText, NAME, execCommand, REPORT_SCHEMA, readReport, shouldResume } = require('./codex-agent');
+const { load, save, hasConversation, leadArgs, uiText, NAME, execCommand, REPORT_SCHEMA, readReport, shouldResume } = require('./codex-agent');
 
 const plain = text => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '');
 
-test('the Codex window starts in its folder with automatic review, and resumes there once it has run', () => {
+test('the Codex window starts in its folder with automatic review, and resumes a conversation there', () => {
   const first = leadArgs('/p', false);
   assert.deepStrictEqual(first.slice(0, 3), ['-C', '/p', '--approve-for-me']);
   assert.ok(!first.includes('resume'));
   assert.deepStrictEqual(leadArgs('/p', true).slice(0, 2), ['resume', '--last']);
+});
+
+test('there is a conversation to resume only when someone wrote in the Codex window in that very folder', t => {
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'codex-sessions-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const day = path.join(root, '2026', '12', '22');
+  const log = (name, payload) => fs.writeFileSync(path.join(day, `rollout-${name}.jsonl`),
+    JSON.stringify({ type: 'session_meta', payload }) + '\n{"type":"event_msg"}\n');
+  assert.strictEqual(hasConversation('/p', path.join(root, 'none')), false, 'Codex has never run');
+  fs.mkdirSync(day, { recursive: true });
+  assert.strictEqual(hasConversation('/p', root), false, 'no logs');
+  log('a', { cwd: '/p', source: 'exec' });
+  log('b', { cwd: '/p/sub', source: 'cli' });
+  log('c', { cwd: '/p', source: { subagent: 'review' } });
+  fs.writeFileSync(path.join(day, 'rollout-d.jsonl'), '{"type":"session_me');
+  fs.writeFileSync(path.join(day, 'rollout-e.jsonl'), '');
+  assert.strictEqual(hasConversation('/p', root), false, 'helpers, other folders and broken logs do not count');
+  log('0', { base_instructions: 'å'.repeat(600000), cwd: '/p', source: 'cli' });
+  assert.strictEqual(hasConversation('/p', root), true, 'found behind the others, in a long first line');
 });
 
 test('the tab says what the Codex window and the helpers do, in Swedish', () => {

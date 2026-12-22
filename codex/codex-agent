@@ -24,7 +24,8 @@ const os = require('node:os');
 
 const HOME = os.homedir();
 const DATA_DIR = process.env.HERDR_TEMPLATE_DATA || path.join(HOME, '.claude', 'herdr-template');
-const STATE = path.join(DATA_DIR, 'codex-agents.json');   // helper name → { dir, repo, base, branch, pane, mode? }; "_lead:<folder>" → started
+const STATE = path.join(DATA_DIR, 'codex-agents.json');   // helper name → { dir, repo, base, branch, pane, mode? }; "_lead:<folder>" → left by versions before 2.10.1
+const SESSIONS = process.env.CODEX_SESSIONS_DIR || path.join(process.env.CODEX_HOME || path.join(HOME, '.codex'), 'sessions');
 const TREES = path.join(HOME, 'codex-worktrees');
 const TAB = process.env.CODEX_TAB || 'Codex';
 const LEAD = 'codex';
@@ -70,7 +71,37 @@ const helpers = state => Object.keys(state).filter(n => !n.startsWith('_'));
 const known = name => { const a = load()[name]; if (!a || name.startsWith('_')) die(`ingen Codex-hjälpare heter ${name} (codex-agent list)`); return a; };
 const needHerdr = () => { if (process.env.HERDR_ENV !== '1') die('kör det i en flik i herdr'); };
 
-/** The arguments the Codex window starts with: resumed in its folder once it has run there. */
+/** The first line of a session log: what the session is. Codex's own instructions are in it, so it is long. */
+function sessionMeta(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const parts = [];
+    for (;;) {
+      const buffer = Buffer.alloc(64 * 1024);
+      const n = fs.readSync(fd, buffer, 0, buffer.length, null);
+      if (!n) break;
+      const end = buffer.subarray(0, n).indexOf(10);
+      parts.push(buffer.subarray(0, end < 0 ? n : end));
+      if (end >= 0) break;
+    }
+    return JSON.parse(Buffer.concat(parts).toString('utf8')).payload;
+  } finally { fs.closeSync(fd); }
+}
+
+/**
+ * Whether the folder has a Codex conversation to go on with. Codex saves one only once something was written in it, and
+ * `resume --last` passes over what `codex exec` made: with nothing to resume it ends with an error and the window stays empty.
+ */
+function hasConversation(folder, root = SESSIONS) {
+  let names = [];
+  try { names = fs.readdirSync(root, { recursive: true }).filter(n => n.endsWith('.jsonl')).sort().reverse(); } catch { return false; }
+  return names.some(name => {
+    try { const meta = sessionMeta(path.join(root, name)); return meta.source === 'cli' && meta.cwd === folder; }
+    catch { return false; }   // gone meanwhile, or cut off
+  });
+}
+
+/** The arguments the Codex window starts with: resumed in its folder when there is a conversation there. */
 function leadArgs(folder, resumed) {
   return [...(resumed ? ['resume', '--last'] : []), '-C', folder, '--approve-for-me', '--add-dir', DATA_DIR, '--no-alt-screen'];
 }
@@ -119,14 +150,11 @@ function lead(folder = process.cwd()) {
   const pane = kept ? kept.pane_id
     : herdr('pane', 'split', '--pane', panes[0].pane_id, '--direction', 'down', '--ratio', '0.2', '--cwd', folder, '--no-focus').result.pane.pane_id;
   waitPrompt(pane);
-  const state = load();
-  const key = `_lead:${folder}`;
   try {
-    herdr('agent', 'start', LEAD, '--kind', 'codex', '--pane', pane, '--timeout', '90000', '--', ...leadArgs(folder, Boolean(state[key])));
+    herdr('agent', 'start', LEAD, '--kind', 'codex', '--pane', pane, '--timeout', '90000', '--', ...leadArgs(folder, hasConversation(folder)));
   } catch (e) {
     if (!/agent_not_ready/.test(String(e.stdout || e.stderr || e.message))) { try { if (!kept) herdr('pane', 'close', pane); } catch { /* gone */ } throw e; }
   }
-  save(key, state[key] || new Date().toISOString());
 }
 
 function ui() {
@@ -430,4 +458,4 @@ if (require.main === module) {
   try { cmds[cmd](args); } catch (e) { die((e.stderr || e.message || String(e)).trim()); }
 }
 
-module.exports = { load, save, leadArgs, uiText, NAME, execCommand, REPORT_SCHEMA, readReport, shouldResume, limitRefusal, MIN_LEFT };
+module.exports = { load, save, hasConversation, leadArgs, uiText, NAME, execCommand, REPORT_SCHEMA, readReport, shouldResume, limitRefusal, MIN_LEFT };

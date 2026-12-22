@@ -2,6 +2,10 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.10.1 – 2026-12-22
+
+- **Codex-fliken startar alltid:** om du aldrig hade skrivit något i Codex-fönstret stannade fliken med ett felmeddelande nästa gång mallen startades. Nu börjar Codex ett nytt samtal när det inte finns något att fortsätta.
+
 ## 2.10.0 – 2026-12-22
 
 - **Agenter totalt:** överst i agentrutan står nu en siffra med alla agenter som arbetar just nu, chattar och hjälpare tillsammans. Listan över chattar under blir två rader kortare; finns det fler chattar än som ryms står det "+N till".
