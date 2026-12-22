@@ -50,6 +50,7 @@ const PRICES = {
   'claude-mythos-5-1': [10, 12.5, 20, 0.25, 50],
   'claude-fable-5': [10, 12.5, 20, 1, 50],
   'claude-mythos-5': [10, 12.5, 20, 1, 50],
+  'claude-opus-5-6': [4, 5, 8, 0.2, 20],
   'claude-opus-5-5': [4, 5, 8, 0.2, 20],
   'claude-opus-5': [5, 6.25, 10, 0.5, 25],
   'claude-opus-4-8': [5, 6.25, 10, 0.5, 25],
@@ -65,10 +66,10 @@ const PRICES = {
 };
 const HAIKU_5_5_LONG = [0.5, 0.625, 1, 0.05, 2.5]; // prompts over 100,000 tokens, cache included
 const HAIKU_5_5_LIMIT = 100000;
-const FAST_MODE_MODELS = new Set(['claude-fable-5-2', 'claude-mythos-5-2', 'claude-opus-5-5', 'claude-opus-5', 'claude-opus-4-8']); // twice the price
+const FAST_MODE_MODELS = new Set(['claude-fable-5-2', 'claude-mythos-5-2', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5', 'claude-opus-4-8']); // twice the price
 // Raise this when PRICES gains a model. Responses that were counted while their model had no price are then
 // given their value from the transcripts, once, and the tokens stay as they were counted.
-const PRICED = 1;
+const PRICED = 2;
 const US_ONLY_MULTIPLIER = 1.1;
 const WEB_SEARCH_USD = 0.01;
 

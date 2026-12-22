@@ -1,16 +1,16 @@
 ---
 name: model-jobs
-description: How a Claude chat leads a task with helpers, and which jobs go to a Codex helper (GPT-6.3-Astra, medium effort; Astra does about half the work, as far as the ChatGPT limit allows; under 10 % left of the 5-hour limit no Codex agent) and which stay with Claude (Opus 5.5). Read it before splitting a task into agents, before a bug hunt (felsökning), a review of a finished change, a refactor or migration, a hard bug that resisted one attempt, or whenever the user asks whether Codex/Astra or Claude/Opus should do something.
+description: How a Claude chat leads a task with helpers, and which jobs go to a Codex helper (GPT-6.3-Astra, medium effort; Astra does about half the work, as far as the ChatGPT limit allows; under 10 % left of the 5-hour limit no Codex agent) and which stay with Claude (Opus 5.6). Read it before splitting a task into agents, before a bug hunt (felsökning), a review of a finished change, a refactor or migration, a hard bug that resisted one attempt, or whenever the user asks whether Codex/Astra or Claude/Opus should do something.
 ---
 
 # Leading a task with Opus and Astra
 
-The template has two kinds of workers. A Claude chat and its forks run Claude Opus 5.5. A Codex helper (`codex-agent`, the
+The template has two kinds of workers. A Claude chat and its forks run Claude Opus 5.6. A Codex helper (`codex-agent`, the
 Codex tab) runs OpenAI's GPT-6.3-Astra at medium effort (`~/.codex/config.toml`). The user writes the task to a Claude chat;
 that chat leads: it plans, briefs, takes the parts in, checks the whole and does whatever puts the work out.
 
 What follows comes from what was published on leading the two together, read 2026-12-17 and 2026-12-18 (sources at the end).
-Much of it is vendors and small tests, so read it as a leaning, and let what you see in your own project correct it.
+It was written about Opus 5.5, which Opus 5.6 has replaced since. Much of it is vendors and small tests, so read it as a leaning, and let what you see in your own project correct it.
 
 ## How the lead runs a task
 

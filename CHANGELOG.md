@@ -2,6 +2,10 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.10.2 – 2026-12-22
+
+- **Opus 5.6:** mallen känner nu till den nya modellen. Räknaren visar vad den kostar, även för det du redan har använt, och skillen `model-jobs` säger Opus 5.6.
+
 ## 2.10.1 – 2026-12-22
 
 - **Codex-fliken startar alltid:** om du aldrig hade skrivit något i Codex-fönstret stannade fliken med ett felmeddelande nästa gång mallen startades. Nu börjar Codex ett nytt samtal när det inte finns något att fortsätta.

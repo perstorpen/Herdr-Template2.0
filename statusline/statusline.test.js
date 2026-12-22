@@ -167,12 +167,12 @@ test('shows every stat from a full session JSON', () => {
   fs.writeFileSync(path.join(repo, '.git/HEAD'), 'ref: refs/heads/feature\n');
   const out = run(s, {
     session_id: 's1',
-    model: { display_name: 'Opus 5.5' }, effort: { level: 'high' }, workspace: { project_dir: repo },
+    model: { display_name: 'Opus 5.6' }, effort: { level: 'high' }, workspace: { project_dir: repo },
     cost: { total_cost_usd: 1.234, total_duration_ms: 3900000, total_lines_added: 12, total_lines_removed: 3 },
     context_window: { used_percentage: 34, context_window_size: 200000, current_usage: { input_tokens: 8000, cache_creation_input_tokens: 10000, cache_read_input_tokens: 50000, output_tokens: 900 } },
     rate_limits: { five_hour: { used_percentage: 12.4, resets_at: 4102444800 }, seven_day: { used_percentage: 92, resets_at: 4102444800 } },
   });
-  for (const expected of ['Opus 5.5 · high', 'myrepo \ue725 feature', '\uf017 1h 5m', '+12 −3', '68.0k/400k', 'Chatt 3.0M', '2 chattar']) {
+  for (const expected of ['Opus 5.6 · high', 'myrepo \ue725 feature', '\uf017 1h 5m', '+12 −3', '68.0k/400k', 'Chatt 3.0M', '2 chattar']) {
     assert.ok(out.includes(expected), `missing "${expected}" in:\n${out}`);
   }
 });
@@ -231,6 +231,15 @@ test('fast mode, US-only inference and web searches change the value', () => {
     priced('m3', 's1', 'claude-opus-5-5', { server_tool_use: { web_search_requests: 3 } }));
   run(s);
   near(usd(s), 8 + 4.4 + 0.03);
+});
+
+test('Opus 5.6 has its price, twice that in fast mode', () => {
+  const s = sandbox();
+  const u = { input_tokens: 1e6, cache_read_input_tokens: 1e6, output_tokens: 1e6 };
+  fs.writeFileSync(path.join(s.proj, 'a.jsonl'),
+    priced('m1', 's1', 'claude-opus-5-6', u) + priced('m2', 's1', 'claude-opus-5-6', { ...u, speed: 'fast' }));
+  run(s);
+  near(usd(s), 24.2 + 48.4);
 });
 
 test('a dated model id finds its price', () => {
@@ -330,10 +339,10 @@ test('shows the effort picked in this chat, and the chat without a pick keeps th
   const dir = path.join(s.data, 'chat-effort');
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'picked'), 'low');
-  const opus = { id: 'claude-opus-5-5', display_name: 'Opus 5.5' };
+  const opus = { id: 'claude-opus-5-6', display_name: 'Opus 5.6' };
   const effort = { level: 'high' };
-  assert.match(run(s, { session_id: 'picked', model: opus, effort }), /Opus 5\.5 · low/);
-  assert.match(run(s, { session_id: 'other', model: opus, effort }), /Opus 5\.5 · high/);
+  assert.match(run(s, { session_id: 'picked', model: opus, effort }), /Opus 5\.6 · low/);
+  assert.match(run(s, { session_id: 'other', model: opus, effort }), /Opus 5\.6 · high/);
   const sonnet = { id: 'claude-sonnet-5-5', display_name: 'Sonnet 5.5' };
   assert.match(run(s, { session_id: 'picked', model: sonnet, effort }), /Sonnet 5\.5 · high/);
 });

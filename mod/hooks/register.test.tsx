@@ -16,7 +16,7 @@ const envSet: Record<string, string | undefined> = {}
 const env: Record<string, string | undefined> = {}
 
 // Stands for the engine: a chat on `model`, with `files` as the disk.
-function chat(on, { model = 'claude-opus-5-5', files = {} as Record<string, string>, level = 'high' } = {}) {
+function chat(on, { model = 'claude-opus-5-6', files = {} as Record<string, string>, level = 'high' } = {}) {
   on('session.model', () => ({ value: model }))
   on('session.id', () => ({ value: 'chat-1' }))
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? HOME : env[e.name] }))
@@ -157,7 +157,7 @@ const effortButton = (ui, level: string) => ui.find({ type: 'Button', key: `effo
 
 // The level the model is sent, for one request of the main loop or of an agent.
 async function stepEffort($, step = {}) {
-  for await (const _ of $.turn.step({ turnId: 't', index: 0, model: 'claude-opus-5-5', effort: 'high', messageCount: 1, ...step })) {
+  for await (const _ of $.turn.step({ turnId: 't', index: 0, model: 'claude-opus-5-6', effort: 'high', messageCount: 1, ...step })) {
     // The stream's pieces don't matter here.
   }
   return sent.at(-1)
