@@ -17,12 +17,13 @@ FLIKARNA
                                                      chatt. Rutan överst visar vad det och Claudes Codex-hjälpare gör.
                                                      Logga in en gång med  codex login  i Ubuntu.
 
-AGENTRUTAN
-  I sidopanelen, under den första spacen och precis ovanför new/menu: överst en siffra med alla agenter totalt
-  (chattar och hjälpare), sedan hur många chattar, Opus-hjälpare och Astra-hjälpare (Codex) som arbetar just nu,
-  och vilken chatt var och en hör till. Den uppdateras varannan sekund.
+AGENTRUTORNA
+  Överst i sidopanelen står Agenter totalt: alla chattar och hjälpare i alla projekt som arbetar just nu, hur många av dem
+  som är Opus och Astra (Codex), och hur mycket av ChatGPT-kontots gräns för Codex som är använt.
+  Under varje projekts namn finns en egen ruta med chattarna som arbetar där och vilka hjälpare var och en har.
 
 TO DO LIST
+  Varje projekt har sin egen lista.
   Färgerna   Vit: inte påbörjad.  Lila: görs vid nästa "do list".  Gul: en chatt jobbar på den.
              Blå: chatten är klar och väntar på att du kollar.  Grön: du har godkänt den (bara du sätter grönt).
   Tangenter  Pil upp och ner väljer, mellanslag eller Enter öppnar, pil vänster och höger byter färg, Esc stänger.
@@ -40,6 +41,8 @@ SKRIV I EN CHATT
   nytt projekt <namn>      Startar ett nytt projekt i mappen ~/projekt/<namn>, i en egen space i herdr med alla flikar.
                            Byt mellan projekten i listan över spaces. Kostar inga tokens.
   öppna projekt <namn>     Öppnar ett projekt du redan har.  projekt  visar alla dina projekt.
+  färg grön                Ger projektet chatten hör till en egen färg i herdr, så du ser var du är. Ett nytt projekt får
+                           en av sig själv, de andra är blå.  färg  visar vilka som finns. Kostar inga tokens.
   spara chattar            Sparar alla chattar i ditt privata GitHub-repo claude-chattar, ett projekt per rad under
                            Releases. Det sker också av sig självt, högst var 20:e minut, när en chatt har svarat.
                            Logga in på GitHub en gång med  ! gh auth login  i en chatt. Kostar inga tokens.

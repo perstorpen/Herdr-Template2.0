@@ -12,6 +12,7 @@
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/hooks/info.js", "timeout": 10 }] },
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/hooks/project.js", "timeout": 10 }] },
+      { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/theme/colours.js", "timeout": 10 }] },
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/chats/chats.js hook", "timeout": 900, "statusMessage": "Sparar eller hämtar chattarna …" }] },
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/hooks/update.js", "timeout": 300, "statusMessage": "Uppdaterar mallen …" }] },
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/todo/todo.js hook", "timeout": 30 }] },

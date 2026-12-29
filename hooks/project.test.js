@@ -21,7 +21,7 @@ function sandbox() {
 }
 
 function say(box, prompt, inHerdr = true) {
-  const env = { ...process.env, HERDR_TEMPLATE_PROJECTS: box.root, HERDR_TEMPLATE_START: box.start };
+  const env = { ...process.env, HERDR_TEMPLATE_PROJECTS: box.root, HERDR_TEMPLATE_START: box.start, HERDR_TEMPLATE_DATA: box.dir };
   if (inHerdr) env.HERDR_SOCKET_PATH = '/tmp/x.sock'; else delete env.HERDR_SOCKET_PATH;
   const r = spawnSync(process.execPath, [SCRIPT], { input: JSON.stringify({ prompt }), encoding: 'utf8', env });
   assert.strictEqual(r.status, 0, r.stderr);
@@ -37,7 +37,8 @@ test('nytt projekt makes the folder and opens it in a space of its own', async (
   const box = sandbox();
   const out = say(box, 'nytt projekt Kundportal Väst');
   assert.strictEqual(out.continue, false);
-  assert.match(out.stopReason, /Projektet Kundportal-Väst är startat .* egen space/);
+  assert.match(out.stopReason, /Projektet Kundportal-Väst är startat .* egen space.* Dess färg är röd/);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(box.dir, 'colours.json'), 'utf8')), { 'Kundportal-Väst': 'röd' });
   assert.ok(fs.statSync(path.join(box.root, 'Kundportal-Väst')).isDirectory());
   assert.strictEqual(await startedWith(box), `--space ${path.join(box.root, 'Kundportal-Väst')}`);
 });
@@ -48,6 +49,7 @@ test('öppna projekt opens one that is there, and says so when it is not', async
   assert.ok(!fs.existsSync(box.started));
   fs.mkdirSync(path.join(box.root, 'kod'), { recursive: true });
   assert.match(say(box, 'Öppna projekt kod').stopReason, /Projektet kod öppnas i sin space/);
+  assert.ok(!fs.existsSync(path.join(box.dir, 'colours.json')), 'a project from before stays blue');
   assert.strictEqual(await startedWith(box), `--space ${path.join(box.root, 'kod')}`);
 });
 

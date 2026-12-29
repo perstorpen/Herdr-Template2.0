@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { readUsage, lastReading, usageBox, windowRow, cachedUsage } = require('./usage.js');
-const { boxRows, line, top, bottom, WIDTH, MAX_ROWS, MIN_ROWS } = require('./box.js');
+const { readUsage, lastReading, liveReading, askCodex, newestOf, keepAsking, usageBox, windowRow, cachedUsage } = require('./usage.js');
+const { totalBox, line, top, divider, bottom, WIDTH } = require('./box.js');
 
 const frame = { top, line, bottom };
 // 2026-12-21 13:50 in Stockholm.
@@ -79,14 +79,11 @@ test('a window whose reset has passed shows 0 % and a new period', () => {
   assert.match(windowRow('Vecka', null, NOW), /okänt/);
 });
 
-test('the limit box takes 4 rows under the agent box, within herdr\'s 12', () => {
-  const usage = usageBox(lastReading(event(limits(86, 45))), frame, NOW);
-  const state = { totals: { chats: 0, opus: 0, otherClaude: 0, astra: 0, jobs: 0 }, chats: [], unowned: {} };
-  assert.equal(boxRows(state, 11, usage).length, 11);
-  assert.equal(boxRows(state, 20, usage).length, MAX_ROWS);
-  assert.equal(boxRows(state, 2, usage).length, MIN_ROWS + 4);
-  assert.match(boxRows(state, 11, usage)[6], /╰/);
-  assert.equal(boxRows(state, 9, []).length, 9);
+test('the limit is the last 4 rows of the box on top', () => {
+  const rows = totalBox(null, usageBox(lastReading(event(limits(86, 45))), { ...frame, top: divider }, NOW));
+  assert.equal(rows.length, 6);
+  assert.match(rows[2], /^├─ GPT-gräns · nollställs ─+┤$/);
+  assert.match(rows[5], /^╰─+╯$/);
 });
 
 test('the logs are read again only after 30 seconds', () => {
@@ -96,4 +93,54 @@ test('the logs are read again only after 30 seconds', () => {
   assert.equal(reads, 1);
   cachedUsage(1e12 + 31000, read);
   assert.equal(reads, 2);
+});
+
+// What Codex answers when the logs here still say 42 % and 7 %: the rest was used on another computer.
+const ANSWER = { ordinaryUsageAllowed: false, rateLimits: { limitId: 'codex', primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: 1798459371 },
+  secondary: { usedPercent: 16, windowDurationMins: 10080, resetsAt: 1799046171 } } };
+const LATER = Date.parse('2026-12-28T11:51:00Z');
+const logged = (at = '2026-12-28T07:27:50Z') => ({ five: { used: 42, resetsAt: 1798459371000 }, week: { used: 7, resetsAt: 1799046171000 }, at: Date.parse(at) });
+
+test('Codex\'s own answer goes before an older log on this computer', () => {
+  const rows = usageBox(newestOf(liveReading(ANSWER, LATER), logged()), frame, LATER);
+  assert.match(rows[0], /GPT-gräns · nollställs/);
+  assert.match(rows[1], /│ 5 h\s+100 %\s+13:02\s+│/);
+  assert.match(rows[2], /│ Vecka\s+16 %\s+mån 08:02\s+│/);
+  assert.equal(newestOf(null, logged()).five.used, 42);
+  assert.equal(newestOf(null, null), null);
+});
+
+test('an old reading says when it is from', () => {
+  const rows = usageBox(logged(), frame, LATER);
+  assert.match(rows[0], /GPT-gräns · 08:27/);
+  assert.equal([...rows[0]].length, WIDTH);
+});
+
+test('a window that has not begun has no reset, and an answer without limits is no reading', () => {
+  const one = liveReading({ rateLimits: { limitId: 'codex', primary: { usedPercent: 0, resetsAt: null }, secondary: null } }, LATER);
+  assert.match(windowRow('5 h', one.five, LATER), /0 %\s+ny period/);
+  assert.equal(liveReading({ rateLimits: { limitId: 'premium', primary: null, secondary: null } }), null);
+  assert.equal(liveReading(undefined), null);
+});
+
+test('Codex is asked over its own protocol; one that fails, is silent or is missing gives no reading', async () => {
+  const fake = body => ({ command: process.execPath, args: ['-e', body], timeout: 5000 });
+  const answers = `require('readline').createInterface({ input: process.stdin }).on('line', l => { const m = JSON.parse(l);
+    if (m.method === 'initialize') console.log(JSON.stringify({ id: m.id, result: {} }));
+    if (m.method === 'account/rateLimits/read') console.log(JSON.stringify({ id: m.id, result: ${JSON.stringify(ANSWER)} })); });`;
+  assert.equal((await askCodex(fake(answers))).five.used, 100);
+  assert.equal(await askCodex(fake('process.exit(1)')), null);
+  assert.equal(await askCodex({ ...fake('setInterval(() => {}, 1000)'), timeout: 200 }), null);
+  assert.equal(await askCodex({ command: '/no/such/codex' }), null);
+});
+
+test('Codex is asked once a minute, and what it answers is what the box gets', async () => {
+  let asks = 0;
+  const ask = () => { asks += 1; return Promise.resolve(liveReading(ANSWER, LATER)); };
+  await keepAsking(LATER, ask);
+  assert.equal(keepAsking(LATER + 30000, ask), null);
+  assert.equal(asks, 1);
+  assert.equal(cachedUsage(2e12, () => logged()).five.used, 100);
+  await keepAsking(LATER + 61000, () => Promise.reject(new Error('no network')));
+  assert.equal(cachedUsage(2e12 + 60000, () => logged()).five.used, 100);
 });

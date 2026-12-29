@@ -1,28 +1,40 @@
 #!/usr/bin/env node
 'use strict';
-// The first space shows $ab_1 … $ab_12 as sidebar rows. The box fills the space above "new"/"menu"
-// within 5–12 rows. Herdr stores the divider position as a share of the window height in
-// ~/.local/state/herdr/client-shell/local-*.json. A client reads it on attach.
-// Its first two rows are the total: one number, every chat and every helper. It is built together with the agent box,
-// sharing its edge, since a box of its own would take one more of the 12 rows from the list of chats.
+// The agent boxes in herdr's sidebar: one under every space (project), with the chats active there and the helpers each has
+// made, and above all the spaces one with the total, how many of them are Opus and Astra, and the GPT limit (usage.js).
 //
-// collect.js decides who is active. herdr-template (start.sh) starts one box per herdr session, in the background; it
-// reports every two seconds, and the tokens expire soon after, so the box goes away when it stops instead of showing an old
-// state. It ends by itself when its session has not answered for ten minutes.
-//   node box.js run [--session <name>]     the loop (start.sh runs it)
-//   node box.js once [--session <name>]    report once and print the box, for a test by hand
-//   node box.js place [--session <name>]   put the line under the spaces right under an 8-row box (read when herdr attaches)
+// herdr has no windows of its own to add to its sidebar, so a box is rows of a space: tokens set here through workspace
+// metadata and placed by [ui.sidebar.spaces] in config/herdr-config.toml. herdr shows the same row list for every space and
+// allows 16 rows in it: $at_1 … $at_6 above the space's name (the total: only the first space gets them, so it stands above
+// them all), the name, its branch, and $ab_1 … $ab_7 (the space's own box).
+//
+// A box has room for STANDARD_LINES chats, whether they are active or not, so the rows under it do not move. The spaces' part of
+// the sidebar ends at the line with "new" and "menu", which herdr keeps per client as a share of the window's height
+// (~/.local/state/herdr/client-shell/local-*.json, sidebar_section_split; dragging it changes it, and a client reads it when
+// it attaches). In less room the boxes shrink; `node box.js place` writes the share that ends right under the last box.
+//
+// collect.js decides who is active. start.sh starts one of these per herdr session (lib/background.sh), and it looks every two
+// seconds; the tokens expire soon after, so the boxes go away when it stops instead of showing an old state. It ends by itself
+// when its session has not answered for ten minutes.
+//   node box.js run [--session <name>]     the loop
+//   node box.js once [--session <name>]    report once and print the boxes, for a test by hand
+//   node box.js place [--session <name>]   put the line under the spaces right under the last box (read when herdr attaches)
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { cachedUsage, usageBox } = require('./usage.js');
+const { cachedUsage, keepAsking, usageBox } = require('./usage.js');
 
-const ROWS = 8;                 // the box's height when nothing says otherwise, and the one `place` aims at: with the GPT limit box all 12
-const TOTAL_ROWS = 2;           // the total's title and its number, above the agent box's own rows
-const MIN_ROWS = 5;             // the total, then the agent box's title, one row and its lower edge
-const MAX_ROWS = 12;
+const TOTAL_ROWS = 6;           // $at_1 … $at_6: the total, and the GPT limit under it
+const MAX_ROWS = 7;             // $ab_1 … $ab_7: herdr's 16 rows hold them, the total's, the name and the branch
+const FRAME = 2;                // a box's upper and lower edge
+const STANDARD_LINES = MAX_ROWS - FRAME;   // the chats a box has room for: a space's four and its Codex window
+// herdr trims ordinary blanks away, not this one (the empty Braille pattern). It draws a space's first row two columns to the
+// left of its others: the total's upper edge is moved in by it, and every other space starts with an empty row of it, the gap
+// to the space above, so that all the names stand in line.
+const BLANK = '\u2800';
 const ABOVE = 2;                // the spaces header and the line under it
+const ROW_GAP = 1;              // the empty row a space below the first starts with ([ui.sidebar.spaces] row_gap is 0)
 const CLIENT_DIR = path.join(os.homedir(), '.local', 'state', 'herdr', 'client-shell');
 const WIDTH = 30;               // the sidebar is 36 wide (config): 3 to the left of a space's rows, 3 to the right
 const INNER = WIDTH - 4;        // "│ " … " │"
@@ -30,7 +42,8 @@ const NAME = 11;
 const SOURCE = 'agent-box';
 const TTL_MS = 15 * 1000;
 const EVERY_MS = 2000;
-const GONE_MS = 10 * 60 * 1000;  // a session that has not answered this long is gone, and its box ends
+const RENEW_MS = 5 * 1000;      // unchanged rows are sent again this often, well before they expire
+const GONE_MS = 10 * 60 * 1000;  // a session that has not answered this long is gone, and its boxes end
 const { collect, DATA_DIR } = require('./collect.js');
 const CODEX_STATE = path.join(DATA_DIR, 'codex-agents.json');
 
@@ -48,11 +61,11 @@ const fit = (text, width) => {
 const line = text => `│ ${fit(text, INNER)} │`;
 const top = title => `╭─ ${title} ${'─'.repeat(WIDTH - 5 - [...title].length)}╮`;
 const bottom = () => `╰${'─'.repeat(WIDTH - 2)}╯`;
-// The edge two boxes built together share: the lower one's title in it.
+// The edge two parts of a box share: the lower one's title in it.
 const divider = title => `├─ ${title} ${'─'.repeat(WIDTH - 5 - [...title].length)}┤`;
 
-// Every agent there is now, as one number: the chats, and the helpers of each kind. A command a chat still runs (Jobb) is
-// no agent.
+// Every agent there is now, as one number: the chats, and the helpers of each kind. A command a chat still runs
+// (Jobb) is no agent.
 const totalAgents = totals => totals.chats + totals.opus + totals.otherClaude + totals.astra;
 
 // What one chat is doing, in the few characters there are: its helpers, else its own state. Every count is kept: a long
@@ -70,54 +83,57 @@ function detail(chat, room) {
   return short.length <= room ? short : counts.map(([, label, n]) => `${label}${n}`).join(' ');
 }
 
-// The summary row: every kind's count, in the longest form that fits.
-function summary(totals) {
-  const kinds = [['Chatt', 'Ch', totals.chats], ['Opus', 'Op', totals.opus], ['Claude', 'Cl', totals.otherClaude], ['Astra', 'As', totals.astra],
-    ['Jobb', 'Jb', totals.jobs]].filter(([name, , n]) => n || !['Claude', 'Jobb'].includes(name));
-  for (const [form, gap] of [[0, '  '], [0, ' '], [1, ' ']]) {
-    const text = kinds.map(kind => `${kind[form]} ${kind[2]}`).join(gap);
-    if (text.length <= INNER) return text;
-  }
-  return kinds.map(kind => `${kind[1]}${kind[2]}`).join(' ');
+// Every agent there is by whose model it runs: Opus (the Claude chats and their Claude helpers) and Astra (the Codex windows
+// and the Codex helpers). The two add up to totalAgents. A chat is no kind of its own here.
+function byModel({ chats, totals }) {
+  const codex = chats.filter(chat => chat.kind === 'codex').length;
+  return { opus: totals.chats - codex + totals.opus + totals.otherClaude, astra: codex + totals.astra };
 }
 
-// A chat's row: the detail whole, the name in what is left (at least 5).
+// A chat's row: the detail whole, the name in what is left (at least 5). A tab that begins with its space's name ("Webb
+// Bygge" in Webb) goes without it: the box sits under that name.
 function chatRow(chat) {
   const text = detail(chat, INNER - 6);
-  return `${fit(chat.tab || chat.workspace || '?', Math.max(5, Math.min(NAME, INNER - text.length - 1)))} ${text}`;
+  const space = `${chat.workspace} `;
+  const tab = chat.workspace && chat.tab?.startsWith(space) && chat.tab.length > space.length ? chat.tab.slice(space.length) : chat.tab;
+  return `${fit(tab || chat.workspace || '?', Math.max(5, Math.min(NAME, INNER - text.length - 1)))} ${text}`;
 }
 
-// The box's rows from collect()'s answer; null means herdr could not be read, which the box says rather than show zero.
-function render(state, height = ROWS) {
-  height = Math.max(MIN_ROWS, Math.min(MAX_ROWS, height));
-  const rows = [top('Agenter totalt'), line(state ? String(totalAgents(state.totals)) : '?'), divider('Aktiva agenter')];
-  if (!state) {
-    rows.push(line('Läget går inte att läsa'));
-  } else {
-    const { totals, chats, unowned } = state;
-    const helpers = totals.opus + totals.otherClaude + totals.astra + (totals.jobs ?? 0);
-    if (!totals.chats && !helpers) {
-      rows.push(line('Inga aktiva agenter'));
-    } else {
-      rows.push(line(summary(totals)));
-      const lines = chats.map(chatRow);
-      if (unowned?.astra) lines.push(chatRow({ tab: 'okänd chatt', astra: unowned.astra, opus: 0, otherClaude: 0 }));
-      const room = height - TOTAL_ROWS - 3;
-      const shown = lines.length > room ? (room > 0 ? [...lines.slice(0, room - 1), `+${lines.length - room + 1} till`] : []) : lines;
-      rows.push(...shown.map(line));
-    }
-  }
-  while (rows.length < height - 1) rows.push(line(''));
-  rows.length = height - 1;
-  rows.push(bottom());
-  return rows;
+// The box above all the spaces, from collect()'s answer: the number of agents in every space together, then how many of them
+// are Opus and how many Astra, and under them the GPT limit (`usage`: its rows from the shared edge down, usageBox). null means herdr could not be
+// read, which the boxes say rather than show zero.
+function totalBox(state, usage = []) {
+  const models = state && byModel(state);
+  const text = state ? `${totalAgents(state.totals)}   Opus ${models.opus}   Astra ${models.astra}` : '?';
+  return [top('Agenter totalt'), line(text), ...(usage.length ? usage : [bottom()])];
 }
 
-// The agent box with the GPT limit box under it (usage.js), together as tall as the room: the limit box keeps its 4 rows and
-// the agent box takes the rest, still 5 rows at least, and both within herdr's 12.
-function boxRows(state, height = ROWS, usage = []) {
-  const agent = Math.max(MIN_ROWS, Math.min(MAX_ROWS - usage.length, height - usage.length));
-  return [...render(state, agent), ...usage];
+// What a space's box has to say: the number of agents there (null: not known) and one row per chat.
+function spaceContent(state, workspaceId) {
+  if (!state) return { count: null, lines: ['Läget går inte att läsa'] };
+  const chats = state.chats.filter(chat => chat.workspaceId === workspaceId);
+  const lines = chats.map(chatRow);
+  // A Codex helper whose chat is not known belongs to the space its own pane is in.
+  const astra = state.unowned?.bySpace?.[workspaceId] ?? 0;
+  if (astra) lines.push(chatRow({ tab: 'okänd chatt', astra, opus: 0, otherClaude: 0 }));
+  const count = chats.reduce((sum, chat) => sum + 1 + chat.opus + chat.otherClaude + chat.astra, astra);
+  return { count, lines: lines.length ? lines : ['Inga aktiva agenter'] };
+}
+
+// A space's box with room for `room` chats.
+function spaceBox({ count, lines }, room = STANDARD_LINES) {
+  const shown = lines.length > room ? [...lines.slice(0, room - 1), `+${lines.length - room + 1} till`] : lines;
+  const filled = [...shown, ...Array(room - shown.length).fill('')];
+  return [top(count ? `Aktiva agenter · ${count}` : 'Aktiva agenter'), ...filled.map(line), bottom()];
+}
+
+// How many chats each of `count` boxes has room for, in the `rows` there are for all of them together. The last gives way
+// first, and every box keeps one line.
+function shareRoom(count, rows) {
+  const rooms = Array(count).fill(STANDARD_LINES);
+  let over = count * (STANDARD_LINES + FRAME) - rows;
+  for (; over > 0 && Math.max(...rooms) > 1; over--) rooms[rooms.lastIndexOf(Math.max(...rooms))]--;
+  return rooms;
 }
 
 function herdr(...args) {
@@ -169,50 +185,78 @@ function hasBranch(cwd) {
   return yes;
 }
 
-// Only the header, first space's name and optional branch precede the box.
-function prefixRows(snapshot, space) {
-  const panes = snapshot.panes ?? [];
-  const pane = panes.find(one => one.workspace_id === space.workspace_id && one.tab_id === space.active_tab_id)
-    ?? panes.find(one => one.workspace_id === space.workspace_id);
-  return ABOVE + 1 + (hasBranch(pane?.cwd) ? 1 : 0);
+// How many rows a space's own rows take: its name, and its branch when its folder is in git.
+function spaceRows(snapshot, space) {
+  const panes = (snapshot.panes ?? []).filter(one => one.workspace_id === space.workspace_id);
+  const pane = panes.find(one => one.tab_id === space.active_tab_id) ?? panes[0];
+  return 1 + (hasBranch(pane?.cwd) ? 1 : 0);
 }
 
 const layoutArea = snapshot => ((snapshot.layouts ?? []).find(one => one.tab_id === snapshot.focused_tab_id) ?? snapshot.layouts?.[0])?.area;
 
-// The box's height that puts its lower edge right above "new"/"menu": herdr gives the spaces floor(share × height) rows.
-function boxHeight(snapshot, space, share = splitShare().share) {
-  const area = layoutArea(snapshot);
-  if (!area?.height) return ROWS;
-  return Math.floor(share * area.height) - prefixRows(snapshot, space);
+// The rows the spaces take without their boxes: the header, the box on top, every space's own rows and the gaps between them.
+function rowsWithoutBoxes(snapshot, usage) {
+  const spaces = snapshot.workspaces ?? [];
+  return ABOVE + totalBox(null, usage).length + spaces.reduce((sum, space) => sum + spaceRows(snapshot, space), 0) + ROW_GAP * (spaces.length - 1);
 }
+
+// Every space's rows: { id, total, box }, `total` only for the first. herdr gives the spaces floor(share × height) rows.
+function allBoxes(snapshot, state, usage = [], share = splitShare().share) {
+  const height = layoutArea(snapshot)?.height;
+  const spaces = snapshot.workspaces ?? [];
+  const rooms = shareRoom(spaces.length, height ? Math.floor(share * height) - rowsWithoutBoxes(snapshot, usage) : Infinity);
+  return spaces.map((space, index) => ({
+    id: space.workspace_id,
+    total: index === 0 ? totalBox(state, usage) : [],
+    box: spaceBox(spaceContent(state, space.workspace_id), rooms[index]),
+  }));
+}
+
+// The tokens of one space: those with a row, and null for those it must not have (the total, once another space is first).
+function tokensOf({ total, box }) {
+  const named = (prefix, rows, most) => Array.from({ length: most }, (_, index) => [`${prefix}_${index + 1}`, rows[index] ?? null]);
+  const above = total.length ? [BLANK.repeat(2) + total[0], ...total.slice(1)] : [BLANK];
+  return Object.fromEntries([...named('at', above, TOTAL_ROWS), ...named('ab', box, MAX_ROWS)]);
+}
+
+const sent = new Map();          // space id → when its rows were last sent
+// Whether herdr lacks these tokens as they should be, or holds them for only a little longer.
+function mustSend(space, tokens, now = Date.now(), lastSent = sent.get(space.workspace_id)) {
+  if (!lastSent || now - lastSent >= RENEW_MS) return true;
+  return Object.entries(tokens).some(([name, value]) => (space.tokens?.[name] ?? null) !== value);
+}
+
+const limitRows = () => usageBox(cachedUsage(), { top: divider, line, bottom });
 
 let seq = Date.now();
 function report() {
   const { snapshot, state } = readState();
-  if (!snapshot) return null;
-  const space = snapshot.workspaces?.[0];
-  if (!space) return null;
-  const rows = boxRows(state, boxHeight(snapshot, space), usageBox(cachedUsage(), { top, line, bottom }));
-  // herdr drops a report whose seq isn't above the last one from this source, so seq follows the clock.
-  seq = Math.max(seq + 1, Date.now());
-  const unused = Array.from({ length: MAX_ROWS - rows.length }, (_, index) => ['--clear-token', `ab_${rows.length + index + 1}`]).flat();
-  herdr('workspace', 'report-metadata', space.workspace_id, '--source', SOURCE, '--seq', String(seq), '--ttl-ms', String(TTL_MS),
-    ...rows.flatMap((row, index) => ['--token', `ab_${index + 1}=${row}`]), ...unused);
-  return rows;
+  if (!snapshot?.workspaces?.length) return null;
+  const boxes = allBoxes(snapshot, state, limitRows());
+  for (const [index, one] of boxes.entries()) {
+    const tokens = tokensOf(one);
+    if (!mustSend(snapshot.workspaces[index], tokens)) continue;
+    // herdr drops a report whose seq isn't above the last one from this source, so seq follows the clock.
+    seq = Math.max(seq + 1, Date.now());
+    try {
+      herdr('workspace', 'report-metadata', one.id, '--source', SOURCE, '--seq', String(seq), '--ttl-ms', String(TTL_MS),
+        ...Object.entries(tokens).flatMap(([name, value]) => (value === null ? ['--clear-token', name] : ['--token', `${name}=${value}`])));
+      sent.set(one.id, Date.now());
+    } catch { sent.delete(one.id); /* a space closed meanwhile keeps no other from its box */ }
+  }
+  return boxes;
 }
 
-// Writes the share that leaves a box of ROWS rows into the client's own file, for the window as it is now. A client reads it
-// when it attaches; dragging the line afterwards changes it again, and the box follows within 5–12 rows.
+// Writes the share that ends right under the last box into the client's own file, for the window as it is now and boxes of full
+// height. A client reads it when it attaches; dragging the line afterwards changes it again.
 function place() {
   const snapshot = herdr('api', 'snapshot').snapshot;
-  const space = snapshot.workspaces?.[0];
   const area = layoutArea(snapshot);
   const { file } = splitShare();
-  if (!space || !area?.height || !file) throw new Error('hittar inte första arbetsytan, fönstrets höjd eller herdrs klientfil');
-  // An agent box of ROWS rows, with the GPT limit box's rows under it when there is one.
-  const lines = prefixRows(snapshot, space) + ROWS + usageBox(cachedUsage(), { top, line, bottom }).length;
+  if (!snapshot.workspaces?.length || !area?.height || !file) throw new Error('hittar inga arbetsytor, fönstrets höjd eller herdrs klientfil');
+  const lines = rowsWithoutBoxes(snapshot, limitRows()) + snapshot.workspaces.length * MAX_ROWS;
   const share = (lines + 0.5) / area.height;
-  if (!(share > 0 && share < 1)) throw new Error(`fönstret är för lågt (${area.height} rader) för rutan`);
+  if (!(share > 0 && share < 1)) throw new Error(`fönstret är för lågt (${area.height} rader) för rutorna`);
   const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
   fs.writeFileSync(file, `${JSON.stringify({ ...kept, sidebar_section_split: share }, null, 2)}\n`);
   return { file, lines, height: area.height };
@@ -220,14 +264,15 @@ function place() {
 
 // One report every EVERY_MS, never two at once, never throwing. With a session named, the loop ends once the session has
 // not answered for GONE_MS (it was closed); without one it runs on.
-function start({ every = EVERY_MS, goneMs = SESSION ? GONE_MS : Infinity, step = report, now = Date.now, stop = () => process.exit(0) } = {}) {
+function start({ every = EVERY_MS, goneMs = SESSION ? GONE_MS : Infinity, step = report, ask = keepAsking, now = Date.now, stop = () => process.exit(0) } = {}) {
   let busy = false;
   let answered = now();
   let timer = null;
   const tick = () => {
     if (busy) return;
     busy = true;
-    try { if (step() !== null) answered = now(); } catch { /* the tokens expire and the box goes */ } finally { busy = false; }
+    ask();
+    try { if (step() !== null) answered = now(); } catch { /* the tokens expire and the boxes go */ } finally { busy = false; }
     if (now() - answered >= goneMs) { clearInterval(timer); stop(); }
   };
   timer = setInterval(tick, every);
@@ -237,15 +282,17 @@ function start({ every = EVERY_MS, goneMs = SESSION ? GONE_MS : Infinity, step =
 
 if (require.main === module) {
   const mode = process.argv[2];
+  // collect.js asks herdr itself, about this session too.
+  if (SESSION) process.env.HERDR_SOCKET_PATH = path.join(os.homedir(), '.config', 'herdr', 'sessions', SESSION, 'herdr.sock');
   if (mode === 'run') start();
   else if (mode === 'place') console.log(place());
   else if (mode === 'once') {
-    const rows = report();
-    console.log(rows ? rows.join('\n') : 'ingen arbetsyta, eller herdr svarar inte');
+    const boxes = report();
+    console.log(boxes ? boxes.map(one => [one.id, ...one.total, ...one.box].join('\n')).join('\n\n') : 'inga arbetsytor, eller herdr svarar inte');
   } else {
     console.error('Användning: box.js run | once | place [--session <namn>]');
     process.exit(1);
   }
 }
 
-module.exports = { render, boxRows, totalAgents, line, top, bottom, report, start, boxHeight, sessionArg, ROWS, WIDTH, MIN_ROWS, MAX_ROWS };
+module.exports = { start, sessionArg, totalBox, spaceContent, spaceBox, shareRoom, allBoxes, tokensOf, mustSend, totalAgents, limitRows, line, top, divider, bottom, WIDTH, MAX_ROWS, TOTAL_ROWS, STANDARD_LINES };

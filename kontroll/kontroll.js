@@ -37,12 +37,7 @@ const LOCK_STALE_MS = 3000;
 
 // The project a folder belongs to: the git top level when the folder is inside a repo, else the folder itself, so a
 // chat working in a subfolder finds the same list.
-function projectOf(dir) {
-  const folder = path.resolve(dir || process.cwd());
-  const git = spawnSync('git', ['-C', folder, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
-  return git.status === 0 && git.stdout.trim() ? git.stdout.trim() : folder;
-}
-
+const { projectOf } = require('../lib/project.js');
 // The list lives in the project's own folder, so it goes with the project in git and every computer and colleague
 // on it sees the same points. One point per line, so that two people's changes merge line by line.
 const listFileFor = dir => process.env.KONTROLL_FILE || path.join(projectOf(dir), FILE_NAME);

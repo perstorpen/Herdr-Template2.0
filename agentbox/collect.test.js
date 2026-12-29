@@ -40,7 +40,7 @@ test('one busy Claude session across panes, with labels from the busy pane', t =
   meta('running', { model: 'opus' });
   const result = run();
   assert.deepEqual(result.chats, [{ kind: 'claude', sessionId: 's', paneId: 'b', tabId: 'b-tab',
-    tab: 'Build', workspace: 'Work', busy: true, status: 'blocked', opus: 1, otherClaude: 0, astra: 0, jobs: 0 }]);
+    tab: 'Build', workspaceId: 'w', workspace: 'Work', busy: true, status: 'blocked', opus: 1, otherClaude: 0, astra: 0, jobs: 0 }]);
 });
 
 test('idle chat retains every depth and model, excluding finished, stale and absent sessions', t => {
@@ -140,7 +140,7 @@ test('exec needs a live pane, no exit and no stop, and can belong to either dupl
   write('done/exit', '0');
   const result = run({ codexState });
   assert.equal(result.chats[0].astra, 2);
-  assert.deepEqual(result.unowned, { astra: 0 });
+  assert.deepEqual(result.unowned, { astra: 0, bySpace: {} });
   const denied = () => { throw Object.assign(Error('denied'), { code: 'EACCES' }); };
   assert.equal(run({ codexState, statMs: denied }), null);
   write('one/exit', '1');
@@ -160,7 +160,7 @@ test('interactive helpers require busy Codex, missing owners count separately, p
   } });
   assert.deepEqual(result.chats.map(c => [c.kind, c.paneId, c.busy, c.astra]),
     [['claude', 'a', true, 1], ['codex', 'mine', true, 0], ['codex', 'exec', true, 0], ['codex', 'stopped', true, 0]]);
-  assert.deepEqual(result.unowned, { astra: 2 });
+  assert.deepEqual(result.unowned, { astra: 2, bySpace: { w: 2 } });
   assert.deepEqual(result.totals, { chats: 4, opus: 0, otherClaude: 0, astra: 3, jobs: 0 });
 });
 
@@ -242,4 +242,15 @@ test('other children mentioning the snapshot directory are not jobs', t => {
   const { run } = fixture(t);
   const result = run({ chatShells: () => ['node mcp.js --dir /tmp/shell-snapshots/', 'bash -c ls /tmp/shell-snapshots/'] });
   assert.deepEqual(result.chats, []);
+});
+
+test('each chat says which space it is in, and a helper without a known chat counts in its own pane\'s space', t => {
+  const { run, snapshot } = fixture(t, [agent('a', 'working', 's'), { ...agent('b', 'working', 'u'), workspace_id: 'v' }]);
+  snapshot.workspaces.push({ workspace_id: 'v', label: 'Other' });
+  snapshot.panes.push({ pane_id: 'x', workspace_id: 'v' }, { pane_id: 'y', workspace_id: 'w' });
+  const codexState = { x: { mode: 'exec', pane: 'x', owner_pane: 'gone' }, y: { mode: 'exec', pane: 'y', owner_pane: 'b' } };
+  const state = run({ codexState });
+  assert.deepEqual(state.chats.map(c => [c.workspaceId, c.workspace, c.astra]), [['w', 'Work', 0], ['v', 'Other', 1]]);
+  assert.deepEqual(state.unowned, { astra: 1, bySpace: { v: 1 } });
+  assert.equal(state.totals.astra, 2);
 });

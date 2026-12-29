@@ -14,6 +14,7 @@
 set -uo pipefail
 
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+. "$repo/lib/background.sh"
 bin="$HOME/.local/bin"
 export PATH="$bin:$PATH"
 node="$(command -v node)"
@@ -76,20 +77,14 @@ build() {
     read -r pane agent title <<<"$(paneOf "$tab")"
     [ -n "${pane:-}" ] || continue
     if [ -n "${WINDOWS[$label]:-}" ]; then
-      [ "$agent" = - ] && [ "$title" != "$label" ] && h pane run "$pane" "cd '$folder' && exec '$node' '${WINDOWS[$label]}' ui" >/dev/null
+      # A running window's title begins with its label ("To Do List · mapp").
+      [ "$agent" = - ] && [[ "$title" != "$label"* ]] && h pane run "$pane" "cd '$folder' && exec '$node' '${WINDOWS[$label]}' ui" >/dev/null
     elif [ "$agent" = - ]; then
       h pane run "$pane" "cd '$folder' && claude" >/dev/null
     fi
   done
+  HERDR_SOCKET_PATH="$HOME/.config/herdr/sessions/$session/herdr.sock" "$node" "$repo/todo/todo.js" renew 2>/dev/null
   h tab focus "$(tabOf "${CHATS[0]}")" >/dev/null
-  startBox
-}
-
-# The agent box in the sidebar (agentbox/box.js): one per session, in the background, reporting every two seconds. It ends
-# by itself when the session has been gone for ten minutes.
-startBox() {
-  pgrep -f "agentbox/box.js run --session $session\$" >/dev/null && return
-  setsid nohup "$node" "$repo/agentbox/box.js" run --session "$session" >/dev/null 2>&1 </dev/null &
 }
 
 # A project in a space of its own, in the herdr this is run from (the command "nytt projekt", hooks/project.js): the space
@@ -125,10 +120,16 @@ if [ "$space_mode" = 1 ]; then
   space
   exit 0
 fi
+"$node" "$repo/todo/todo.js" --project "$folder" claim
 if [ -n "${HERDR_ENV:-}" ] && [ "${HERDR_SOCKET_PATH:-}" = "$HOME/.config/herdr/sessions/$session/herdr.sock" ]; then
   build   # run from inside this very session: only fix the tabs
+  start_background "$session"
   exit 0
 fi
 build &
 unset HERDR_ENV HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID HERDR_SOCKET_PATH
-exec "$herdr" --session "$session"
+start_background "$session"
+"$herdr" --session "$session"
+status=$?
+printf '\033]111\033\\'   # the terminal's own background again, if a project with a colour was in view (theme/theme.js)
+exit $status

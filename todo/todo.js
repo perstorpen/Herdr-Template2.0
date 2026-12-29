@@ -21,17 +21,60 @@
 //   todo.js reopen 3    white again: the agent stopped without finishing
 //   todo.js approve 3   green: finished. Only when the user says so, and otherwise they click the item in the tab
 //
-// The list is kept in the template's data folder: $HERDR_TEMPLATE_DATA, or ~/.claude/herdr-template.
+//   todo.js claim       start.sh: the list from before the projects had one each goes to the project the template opens on
+//   todo.js renew       start.sh: a tab whose list was started before 2.12.0 gets one that shows its own project's
+//
+// Every project has a list of its own, kept in the template's data folder ($HERDR_TEMPLATE_DATA, or ~/.claude/herdr-template)
+// as todo/<folder name>-<hash>.json. The project is the folder the chat was started in, or --project <folder> before the
+// command. Before 2.12.0 there was one list for everything, todo-list.json: it stays where it is and is every project's until
+// `claim` has given it to one of them (todo/first-project.txt), so nothing on it is ever out of sight in between.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { createHash } = require('crypto');
 const { spawn, spawnSync } = require('child_process');
+const { projectOf } = require('../lib/project.js');
 
 const DATA_DIR = process.env.HERDR_TEMPLATE_DATA || path.join(os.homedir(), '.claude', 'herdr-template');
-const LIST_FILE = process.env.TODO_FILE || path.join(DATA_DIR, 'todo-list.json');
-const LOCK_FILE = `${LIST_FILE}.lock`;
-const LOG_FILE = `${LIST_FILE}.log`;
+const SHARED_FILE = path.join(DATA_DIR, 'todo-list.json');
+const LISTS_DIR = path.join(DATA_DIR, 'todo');
+const CLAIM_FILE = path.join(LISTS_DIR, 'first-project.txt');
+
+const claimedBy = () => { try { return fs.readFileSync(CLAIM_FILE, 'utf8').trim(); } catch { return ''; } };
+
+function listFileOf(project) {
+  if (process.env.TODO_FILE) return process.env.TODO_FILE;
+  if (fs.existsSync(SHARED_FILE)) {
+    const owner = claimedBy();
+    if (!owner || owner === project) return SHARED_FILE;
+  }
+  const name = path.basename(project).replace(/[^\p{L}\p{N}_-]/gu, '-') || 'projekt';
+  return path.join(LISTS_DIR, `${name}-${createHash('sha1').update(project).digest('hex').slice(0, 8)}.json`);
+}
+
+// Set once per run, from the folder the run is about (the hook's is the chat's); the tab follows a claim made while it runs.
+let PROJECT;
+let LIST_FILE;
+let LOCK_FILE;
+let LOG_FILE;
+function useProject(dir) {
+  PROJECT = projectOf(dir);
+  LIST_FILE = listFileOf(PROJECT);
+  LOCK_FILE = `${LIST_FILE}.lock`;
+  LOG_FILE = `${LIST_FILE}.log`;
+}
+useProject(process.cwd());
+
+function runClaim() {
+  if (process.env.TODO_FILE || !fs.existsSync(SHARED_FILE) || claimedBy()) return;
+  fs.mkdirSync(LISTS_DIR, { recursive: true });
+  try { fs.writeFileSync(CLAIM_FILE, `${PROJECT}\n`, { flag: 'wx' }); } catch (error) {
+    if (error.code !== 'EEXIST') throw error;   // another was first
+  }
+}
 const TAB_LABEL = 'To Do List';
+const CLAIM_CHECK_MS = 3000;
+const TITLE = () => `${TAB_LABEL} · ${path.basename(PROJECT)}`;   // the terminal's, while the list runs (start.sh looks for it too)
 const LOCK_STALE_MS = 3000;
 const TIDY_TIMEOUT_MS = 90000;
 
@@ -92,7 +135,7 @@ function changeItems(change) {
   try {
     const items = assignNumbers(change(readItems()));
     const temporary = `${LIST_FILE}.${process.pid}.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify({ items }, null, 2) + '\n');
+    fs.writeFileSync(temporary, JSON.stringify({ project: PROJECT, items }, null, 2) + '\n');
     fs.renameSync(temporary, LIST_FILE);
     return items;
   } finally {
@@ -151,7 +194,9 @@ function describeList() {
 }
 
 // The command an agent runs to mark items, quoted so that a folder with spaces in its name works too.
-const MARK_COMMAND = `'${process.execPath}' '${__filename}'`;
+const quoted = text => `'${text.replaceAll("'", "'\\''")}'`;
+// Names the project, since a chat may stand in another folder when it marks an item.
+const markCommand = () => `${quoted(process.execPath)} ${quoted(__filename)} --project ${quoted(PROJECT)}`;
 
 // Chats that started before a rule was added never read it, so the rule comes with the list when it is mentioned.
 function listContext() {
@@ -159,11 +204,11 @@ function listContext() {
 ${describeList()}
 
 Mark an item you were asked to do, using one or more numbers:
-${MARK_COMMAND} start <number>    when you begin. It turns yellow.
-${MARK_COMMAND} done <number>     when you have finished. It turns blue, and the user checks it.
-${MARK_COMMAND} reopen <number>   if you stop without finishing. It turns white.
+${markCommand()} start <number>    when you begin. It turns yellow.
+${markCommand()} done <number>     when you have finished. It turns blue, and the user checks it.
+${markCommand()} reopen <number>   if you stop without finishing. It turns white.
 Green means the user has checked the item, and they decide that. Only if their message tells you to mark an item green, run:
-${MARK_COMMAND} approve <number>
+${markCommand()} approve <number>
 Don't mark what was merely discussed, or what you were not asked to do.`;
 }
 
@@ -188,14 +233,16 @@ function runAdd(text) {
   }
   const item = newItem(text.trim());
   changeItems(items => [...items, item]);
-  spawn(process.execPath, [__filename, 'worker', item.id], { detached: true, stdio: 'ignore', env: { ...process.env, TODO_WORKER: '1' } }).unref();
+  spawn(process.execPath, [__filename, '--project', PROJECT, 'worker', item.id], { detached: true, stdio: 'ignore', env: { ...process.env, TODO_WORKER: '1' } }).unref();
   console.log('Tillagt på to do-listan.');
 }
 
 function runHook() {
   // The model call that tidies the text is itself a Claude session, and must not fire this hook.
   if (process.env.TODO_WORKER) return;
-  const prompt = JSON.parse(fs.readFileSync(0, 'utf8')).prompt ?? '';
+  const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+  const prompt = input.prompt ?? '';
+  useProject(process.env.CLAUDE_PROJECT_DIR || input.cwd);
   if (isDoList(prompt)) {
     const queued = inDisplayOrder(readItems()).filter(one => statusOf(one) === 'queued');
     const answer = queued.length
@@ -215,7 +262,7 @@ function runHook() {
 
   const item = newItem(text);
   changeItems(items => [...items, item]);
-  spawn(process.execPath, [__filename, 'worker', item.id], {
+  spawn(process.execPath, [__filename, '--project', PROJECT, 'worker', item.id], {
     detached: true,
     stdio: 'ignore',
     env: { ...process.env, TODO_WORKER: '1' },
@@ -232,21 +279,39 @@ function herdr(...args) {
   return run.stdout.trim() ? JSON.parse(run.stdout).result : null;
 }
 
-// The tab is opened in the herdr session and space the "to do" was written in, if it isn't there already.
+const startIn = pane => herdr('pane', 'run', pane, `cd ${quoted(PROJECT)} && exec ${quoted(process.execPath)} ${quoted(__filename)} ui`);
+const createTab = workspace => startIn(herdr('tab', 'create', '--workspace', workspace, '--cwd', PROJECT, '--label', TAB_LABEL, '--no-focus').root_pane.pane_id);
+
+// The panes of the To Do List tabs in herdr, or in one space.
+function listPanes(workspace) {
+  const tabs = new Set(herdr('tab', 'list').tabs.filter(one => one.label === TAB_LABEL && (!workspace || one.workspace_id === workspace)).map(one => one.tab_id));
+  return herdr('pane', 'list').panes.filter(one => tabs.has(one.tab_id));
+}
+
+// A list from before 2.12.0 that still runs shows the shared list, whatever project it stands in. Its title is the bare label.
+// Only its own pane is closed: the tab may have been split.
+function replaceOld(pane) {
+  createTab(pane.workspace_id);
+  herdr('pane', 'close', pane.pane_id);
+}
+
+// The tab is opened in the space the "to do" was written in, if it isn't there already.
 function ensureTab() {
-  if (process.env.HERDR_ENV !== '1') return;
-  const start = `exec '${process.execPath}' '${__filename}' ui`;
-  const tab = herdr('tab', 'list').tabs.find(one => one.label === TAB_LABEL);
-  if (!tab) {
-    const workspace = process.env.HERDR_WORKSPACE_ID;
-    if (!workspace) return;
-    const created = herdr('tab', 'create', '--workspace', workspace, '--label', TAB_LABEL, '--no-focus');
-    herdr('pane', 'run', created.root_pane.pane_id, start);
-    return;
+  const workspace = process.env.HERDR_WORKSPACE_ID;
+  if (process.env.HERDR_ENV !== '1' || !workspace) return;
+  const panes = listPanes(workspace);
+  if (!panes.length) { createTab(workspace); return; }
+  if (panes.some(one => one.terminal_title === TITLE())) return;
+  const old = panes.find(one => one.terminal_title === TAB_LABEL);
+  if (!old) startIn(panes[0].pane_id);   // after a herdr restart the tab can be back with a bare shell in it
+  else if (LIST_FILE !== SHARED_FILE) replaceOld(old);
+}
+
+function runRenew() {
+  for (const pane of listPanes().filter(one => one.terminal_title === TAB_LABEL && one.cwd)) {
+    useProject(pane.cwd);
+    if (LIST_FILE !== SHARED_FILE) replaceOld(pane);
   }
-  // After a herdr restart the tab can be back with a bare shell in it. The list sets this title while it runs.
-  const pane = herdr('pane', 'list', '--workspace', tab.workspace_id).panes.find(one => one.tab_id === tab.tab_id);
-  if (pane && pane.terminal_title !== TAB_LABEL) herdr('pane', 'run', pane.pane_id, start);
 }
 
 // ---- Tidying voice-typed text into items ----
@@ -435,7 +500,7 @@ function runUi() {
     rowToId = new Map();
     pickerRow = null;
     let out = '\x1b[?25l\x1b[H\x1b[2J';
-    out += ` ${STYLE.title}${TAB_LABEL}${STYLE.reset}${STYLE.dim}  ${left} kvar, ${toCheck} att kolla${notice ? `  ·  ${notice}` : ''}${STYLE.reset}\r\n`;
+    out += ` ${STYLE.title}${TITLE()}${STYLE.reset}${STYLE.dim}  ${left} kvar, ${toCheck} att kolla${notice ? `  ·  ${notice}` : ''}${STYLE.reset}\r\n`;
     out += ` ${STYLE.queued}Lila: do list${STYLE.reset}  ${STYLE.working}Gul: pågår${STYLE.reset}  ${STYLE.ready}Blå: agenten klar${STYLE.reset}  ${STYLE.green}Grön: godkänd${STYLE.reset}\r\n\r\n`;
     if (!ordered.length) out += `${STYLE.dim}  Inget att göra. Skriv "to do" och vad som ska göras i en chatt.${STYLE.reset}\r\n`;
     shown.forEach((row, index) => {
@@ -562,17 +627,28 @@ function runUi() {
     draw();
   }
 
-  process.stdout.write(`\x1b]2;${TAB_LABEL}\x07\x1b[?1049h\x1b[?1000h\x1b[?1006h`);
+  process.stdout.write(`\x1b]2;${TITLE()}\x07\x1b[?1049h\x1b[?1000h\x1b[?1006h`);
   process.stdin.setRawMode(true);
   process.stdin.on('data', onInput);
   process.stdout.on('resize', draw);
   process.on('SIGTERM', quit);
   process.on('SIGHUP', quit);
   // The file is replaced on every change, so watch its folder and not the file.
-  fs.mkdirSync(path.dirname(LIST_FILE), { recursive: true });
-  fs.watch(path.dirname(LIST_FILE), (_event, name) => {
-    if (name === path.basename(LIST_FILE)) reload();
-  });
+  const watch = () => {
+    fs.mkdirSync(path.dirname(LIST_FILE), { recursive: true });
+    return fs.watch(path.dirname(LIST_FILE), (_event, name) => {
+      if (name === path.basename(LIST_FILE)) reload();
+    });
+  };
+  let watcher = watch();
+  setInterval(() => {
+    if (listFileOf(PROJECT) === LIST_FILE) return;
+    useProject(PROJECT);
+    undoSteps.length = 0;
+    watcher.close();
+    watcher = watch();
+    reload();
+  }, CLAIM_CHECK_MS);
   draw();
 }
 
@@ -607,18 +683,24 @@ function runMark(command, numbers) {
 }
 
 if (require.main === module) {
-  const [command, ...args] = process.argv.slice(2);
+  let [command, ...args] = process.argv.slice(2);
+  if (command === '--project') {
+    useProject(args[0]);
+    [command, ...args] = args.slice(1);
+  }
   if (command === 'hook') runHook();
   else if (command === 'worker') runWorker(args[0]);
   else if (command === 'ui') runUi();
+  else if (command === 'claim') runClaim();
+  else if (command === 'renew') runRenew();
   else if (command === 'list') console.log(describeList());
   else if (command === 'show') runShow(args);
   else if (command === 'add') runAdd(args.join(' '));
   else if (command in MARKS) runMark(command, args);
   else {
-    console.error('Usage: todo.js hook | worker <id> | ui | list | show <number> | add <text> | start|done|reopen|approve <number> ...');
+    console.error('Usage: todo.js [--project <folder>] hook | claim | renew | worker <id> | ui | list | show <number> | add <text> | start|done|reopen|approve <number> ...');
     process.exit(1);
   }
 }
 
-module.exports = { textAfterToDo, isDoList, parseTidied, wrap, inDisplayOrder, assignNumbers, readItems, changeItems, restoreItems, LIST_FILE, TAB_LABEL };
+module.exports = { textAfterToDo, isDoList, parseTidied, wrap, inDisplayOrder, assignNumbers, readItems, changeItems, restoreItems, listFileOf, TAB_LABEL };

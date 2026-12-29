@@ -33,7 +33,7 @@ next_tab = ["prefix+n", "tab"]
 
 [ui]
 accent = "#5b9cff"
-# 36 wide, so the agent box (30) fits under the first space.
+# 36 wide, so the agent boxes (30) fit under the spaces.
 sidebar_width = 36
 sidebar_min_width = 36
 status_indicators = "symbols"
@@ -68,9 +68,13 @@ claude = [
   [{ token = "workspace", fg = "#9aa8c4" }, { token = "agent", fg = "#ff8050" }],
 ]
 
+# The agent boxes (agentbox/box.js, filled every two seconds) stand around each space's name: $at_1–6 is the total of every space
+# with the GPT limit under it, sent to the first space only so that it stands above them all, and $ab_1–7 is each space's own
+# box. herdr allows 16 rows in all. The other spaces have an empty $at_1 instead, the gap above their name, so row_gap is 0.
 [ui.sidebar.spaces]
-row_gap = 1
-rows = [["state_icon", { token = "workspace", bold = true }], [{ token = "branch", fg = "#9aa8c4" }, "git_status"],
-  # The agent box (agentbox/box.js): 5–12 rows in its own blue, down to "new"/"menu", filled every two seconds by agentbox.service.
-  # Row 2 is the total number of agents and row 4 the count of each kind: both bold.
-  [{ token = "$ab_1", fg = "#4cc2ff" }], [{ token = "$ab_2", fg = "#4cc2ff", bold = true }], [{ token = "$ab_3", fg = "#4cc2ff" }], [{ token = "$ab_4", fg = "#4cc2ff", bold = true }], [{ token = "$ab_5", fg = "#4cc2ff" }], [{ token = "$ab_6", fg = "#4cc2ff" }], [{ token = "$ab_7", fg = "#4cc2ff" }], [{ token = "$ab_8", fg = "#4cc2ff" }], [{ token = "$ab_9", fg = "#4cc2ff" }], [{ token = "$ab_10", fg = "#4cc2ff" }], [{ token = "$ab_11", fg = "#4cc2ff" }], [{ token = "$ab_12", fg = "#4cc2ff" }]]
+row_gap = 0
+rows = [
+  [{ token = "$at_1", fg = "#4cc2ff" }], [{ token = "$at_2", fg = "#4cc2ff", bold = true }], [{ token = "$at_3", fg = "#4cc2ff" }], [{ token = "$at_4", fg = "#4cc2ff" }], [{ token = "$at_5", fg = "#4cc2ff" }], [{ token = "$at_6", fg = "#4cc2ff" }],
+  ["state_icon", { token = "workspace", bold = true }], [{ token = "branch", fg = "#9aa8c4" }, "git_status"],
+  [{ token = "$ab_1", fg = "#4cc2ff" }], [{ token = "$ab_2", fg = "#4cc2ff" }], [{ token = "$ab_3", fg = "#4cc2ff" }], [{ token = "$ab_4", fg = "#4cc2ff" }], [{ token = "$ab_5", fg = "#4cc2ff" }], [{ token = "$ab_6", fg = "#4cc2ff" }], [{ token = "$ab_7", fg = "#4cc2ff" }],
+]

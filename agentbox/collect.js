@@ -182,7 +182,7 @@ function collectState({
   const tabs = new Map((snapshot.tabs ?? []).map(t => [t.tab_id, t.label]));
   const workspaces = new Map((snapshot.workspaces ?? []).map(w => [w.workspace_id, w.label]));
   const agents = new Map(snapshot.agents.map(a => [a.pane_id, a]));
-  const panes = new Set((snapshot.panes ?? snapshot.agents).map(p => p.pane_id));
+  const panes = new Map((snapshot.panes ?? snapshot.agents).map(p => [p.pane_id, p.workspace_id]));
   const helpers = Object.entries(codexState).filter(([name, h]) => !name.startsWith('_') && h?.pane && !h.stopped);
   const helperPanes = new Set(helpers.map(([, h]) => h.pane));
   const busy = a => ['working', 'blocked'].includes(a?.agent_status);
@@ -200,7 +200,7 @@ function collectState({
     if (!existing || (!chat.busy && busy(a))) {
       Object.assign(chat, {
         paneId: a.pane_id, tabId: a.tab_id, tab: tabs.get(a.tab_id) ?? '',
-        workspace: workspaces.get(a.workspace_id) ?? '',
+        workspaceId: a.workspace_id, workspace: workspaces.get(a.workspace_id) ?? '',
         status: a.agent_status ?? 'unknown', busy: busy(a),
       });
     }
@@ -222,7 +222,7 @@ function collectState({
     if (chat.kind === 'claude' && !chat.busy) chat.jobs += countJobs(pane, claudePid, chatShells);
   }
 
-  const unowned = { astra: 0 };
+  const unowned = { astra: 0, bySpace: {} };   // helpers whose chat is not known, and the space each one's pane is in
   for (const [name, h] of helpers) {
     if (h.mode === 'exec') {
       if (!panes.has(h.pane)) continue;
@@ -233,7 +233,12 @@ function collectState({
       const agent = agents.get(h.pane);
       if (agent?.agent !== 'codex' || !busy(agent)) continue;
     }
-    (owners.get(h.owner_pane) ?? unowned).astra++;
+    const owner = owners.get(h.owner_pane);
+    (owner ?? unowned).astra++;
+    if (!owner) {
+      const space = panes.get(h.pane) ?? agents.get(h.pane)?.workspace_id;
+      unowned.bySpace[space] = (unowned.bySpace[space] ?? 0) + 1;
+    }
   }
 
   const chats = candidates.filter(c => c.busy || c.opus || c.otherClaude || c.astra || c.jobs);

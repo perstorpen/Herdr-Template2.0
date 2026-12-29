@@ -115,7 +115,7 @@ test('the hook hands the list to a chat when an item is named by number', () => 
     });
     const context = JSON.parse(run.stdout).hookSpecificOutput.additionalContext;
     assert.match(context, /1\. \[ \] Fixa knappen/, prompt);
-    for (const command of ['start', 'done', 'reopen', 'approve']) assert.match(context, new RegExp(`todo\\.js' ${command} <number>`), prompt);
+    for (const command of ['start', 'done', 'reopen', 'approve']) assert.match(context, new RegExp(`todo\\.js' --project '.+' ${command} <number>`), prompt);
   }
 });
 
@@ -207,7 +207,7 @@ test('"do list" hands the chat every purple item with its explanation', () => {
   assert.match(purple, /1\. \[lila: görs vid do list\] Fixa knappen\n {6}Knappen på startsidan ska vara större\./);
   assert.match(purple, /3\. \[lila: görs vid do list\] Lila två/);
   assert.doesNotMatch(purple, /Inte nu/);
-  assert.match(context, /todo\.js' start <number>/);
+  assert.match(context, /todo\.js' --project '.+' start <number>/);
 });
 
 test('"do list" with no purple item stops the prompt, so nothing is done', () => {
@@ -234,24 +234,76 @@ test('show prints an item with its longer explanation', () => {
   assert.strictEqual(show('9').status, 1);
 });
 
-test('the list lives in the data folder, and the tab is called To Do List', () => {
+// Runs todo.js in a folder with a data folder of its own, as a chat's hook or a command.
+function inProject(data, folder, args, input) {
+  const env = { PATH: process.env.PATH, HERDR_TEMPLATE_DATA: data, TODO_WORKER: '' };
+  const run = spawnSync(process.execPath, [path.join(__dirname, 'todo.js'), ...args], { cwd: folder, encoding: 'utf8', env, input: input && JSON.stringify(input) });
+  return run.stdout;
+}
+const folders = data => ['a', 'b'].map(name => {
+  const dir = path.join(data, 'projekt', name);
+  fs.mkdirSync(dir, { recursive: true });
+  return fs.realpathSync(dir);
+});
+const put = (file, ...texts) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ items: texts.map((text, i) => ({ id: `${i + 1}-x`, num: i + 1, text, done: false })) }));
+};
+
+test('every project has a list of its own', () => {
   const data = tempDir('todo-data-');
-  const run = spawnSync(process.execPath, ['-e', `const t = require(${JSON.stringify(path.join(__dirname, 'todo.js'))}); console.log(JSON.stringify([t.LIST_FILE, t.TAB_LABEL]))`], {
-    encoding: 'utf8',
-    env: { ...process.env, TODO_FILE: '', HERDR_TEMPLATE_DATA: data },
-  });
-  assert.deepStrictEqual(JSON.parse(run.stdout), [path.join(data, 'todo-list.json'), 'To Do List']);
+  const [a, b] = folders(data);
+  const where = folder => spawnSync(process.execPath, ['-e', `process.stdout.write(require(${JSON.stringify(path.join(__dirname, 'todo.js'))}).listFileOf(${JSON.stringify(folder)}))`],
+    { encoding: 'utf8', env: { ...process.env, TODO_FILE: '', HERDR_TEMPLATE_DATA: data } }).stdout;
+  assert.notStrictEqual(where('/x/kod'), where('/y/kod'), 'two folders with the same name');
+  assert.match(where(a), /\/todo\/a-[0-9a-f]{8}\.json$/);
+  put(where(a), 'i a');
+  put(where(b), 'i b');
+  assert.strictEqual(inProject(data, a, ['list']), '1. [ ] i a\n');
+  assert.strictEqual(inProject(data, b, ['list']), '1. [ ] i b\n');
+  // a chat that stands in another folder marks its own project's item
+  assert.match(inProject(data, b, ['--project', a, 'done', '1']), /1\. .*i a/);
+  assert.strictEqual(inProject(data, b, ['list']), '1. [ ] i b\n');
+});
+
+test('the one list from before is everybody\'s until one project has it, and is never emptied', () => {
+  const data = tempDir('todo-data-');
+  const [a, b] = folders(data);
+  const shared = path.join(data, 'todo-list.json');
+  put(shared, 'gammal punkt');
+  for (const folder of [a, b]) assert.match(inProject(data, folder, ['list']), /gammal punkt/);
+  inProject(data, a, ['claim']);
+  inProject(data, b, ['claim']);   // too late: a has it
+  assert.match(inProject(data, a, ['list']), /gammal punkt/);
+  assert.doesNotMatch(inProject(data, b, ['list']), /gammal punkt/);
+  assert.match(fs.readFileSync(shared, 'utf8'), /gammal punkt/);
+});
+
+test('a new user has nothing to claim, and gets no file for it', () => {
+  const data = tempDir('todo-data-');
+  const [a] = folders(data);
+  inProject(data, a, ['claim']);
+  assert.ok(!fs.existsSync(path.join(data, 'todo')));
+});
+
+test('a "to do" goes to the project the chat was started in, also when it stands in another folder', () => {
+  const data = tempDir('todo-data-');
+  const [a, b] = folders(data);
+  const env = { PATH: '/nonexistent', HERDR_TEMPLATE_DATA: data, CLAUDE_PROJECT_DIR: a };
+  spawnSync(process.execPath, [path.join(__dirname, 'todo.js'), 'hook'], { cwd: b, encoding: 'utf8', env, input: JSON.stringify({ prompt: 'to do fixa knappen', cwd: b }) });
+  assert.match(inProject(data, a, ['list']), /fixa knappen/);
+  assert.doesNotMatch(inProject(data, b, ['list']), /fixa knappen/);
 });
 
 test('a "to do" in an empty template starts the list with that item, and the chat is told how to mark it', () => {
   const data = tempDir('todo-data-');
   const env = { PATH: '/nonexistent', HERDR_TEMPLATE_DATA: data };
   const hook = prompt => spawnSync(process.execPath, [path.join(__dirname, 'todo.js'), 'hook'], { input: JSON.stringify({ prompt }), encoding: 'utf8', env });
-  assert.strictEqual(fs.existsSync(path.join(data, 'todo-list.json')), false, 'the list starts empty');
+  assert.strictEqual(fs.existsSync(path.join(data, 'todo')), false, 'the list starts empty');
   assert.strictEqual(JSON.parse(hook('to do skriv guiden').stdout).stopReason, 'Tillagt på to do-listan.');
   const context = JSON.parse(hook('gör punkt 1').stdout).hookSpecificOutput.additionalContext;
   assert.match(context, /1\. \[ \] skriv guiden/);
-  assert.ok(context.includes(`'${process.execPath}' '${path.join(__dirname, 'todo.js')}' start <number>`), 'the path of this copy of the template');
+  assert.ok(context.includes(`'${process.execPath}' '${path.join(__dirname, 'todo.js')}' --project '${process.cwd()}' start <number>`), 'the path of this copy of the template');
   assert.doesNotMatch(context, /owner|\bhe\b|\bhis\b/i);
 });
 
@@ -263,4 +315,30 @@ test('"add" puts the text on the list, for the Codex window that has no hook', (
   });
   assert.match(run.stdout, /Tillagt/);
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).items.map(one => one.text), ['fixa knappen']);
+});
+
+test('a tab from before 2.12.0 gets its own project\'s list, and only its own pane is closed', () => {
+  const data = tempDir('todo-data-');
+  const [a, b] = folders(data);
+  put(path.join(data, 'todo-list.json'), 'gammal punkt');
+  inProject(data, a, ['claim']);
+  const herdr = path.join(data, 'herdr');
+  const pane = (id, tab, space, cwd, title) => ({ pane_id: id, tab_id: tab, workspace_id: space, cwd, terminal_title: title });
+  fs.writeFileSync(path.join(data, 'tab-list'), JSON.stringify({ result: { tabs: [{ tab_id: 'ta', workspace_id: 'wa', label: 'To Do List' },
+    { tab_id: 'tb', workspace_id: 'wb', label: 'To Do List' }, { tab_id: 'tc', workspace_id: 'wb', label: 'Kontroll' }] } }));
+  fs.writeFileSync(path.join(data, 'pane-list'), JSON.stringify({ result: { panes: [pane('a1', 'ta', 'wa', a, 'To Do List'), pane('b1', 'tb', 'wb', b, 'To Do List'),
+    pane('b2', 'tb', 'wb', b, 'mitt program'), pane('c1', 'tc', 'wb', b, 'To Do List')] } }));
+  fs.writeFileSync(herdr, `#!/bin/sh
+echo "$@" >> '${data}/calls'
+case "$1 $2" in
+  'tab create') echo '{"result":{"root_pane":{"pane_id":"new"}}}' ;;
+  *' list') cat "${data}/$1-list" ;;
+esac
+`, { mode: 0o755 });
+  spawnSync(process.execPath, [path.join(__dirname, 'todo.js'), 'renew'], { env: { PATH: process.env.PATH, HERDR_TEMPLATE_DATA: data, HERDR_BIN_PATH: herdr } });
+  const calls = fs.readFileSync(path.join(data, 'calls'), 'utf8').trim().split('\n').filter(one => !one.endsWith(' list'));
+  assert.strictEqual(calls.length, 3);
+  assert.strictEqual(calls[0], `tab create --workspace wb --cwd ${b} --label To Do List --no-focus`);
+  assert.match(calls[1], /^pane run new cd '.*\/b' && exec .* ui$/);
+  assert.strictEqual(calls[2], 'pane close b1');
 });

@@ -10,6 +10,8 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="$REPO"
+. "$REPO/lib/background.sh"
 NODE_VERSION=26.13.0
 GH_VERSION=2.106.1
 FONT_VERSION=v3.5.1
@@ -140,9 +142,12 @@ apply_settings() {
   merged="$WORK/settings.json"
   node "$REPO/lib/merge-settings.js" "$REPO/config/settings.template.json" "$HOME/.claude/settings.json" "$REPO" "$node" > "$merged"
   place "$merged" "$HOME/.claude/settings.json"
+  # The person's own file, if a project's colour lies in its place just now (theme/theme.js).
+  if [ -e "$HOME/.config/herdr/config.toml.theme-base" ]; then "$node" "$REPO/theme/theme.js" recover || true; fi
   place "$REPO/config/herdr-config.toml" "$HOME/.config/herdr/config.toml"
   # A herdr that already runs takes the new look at once; one that does not reads it when it starts.
   if command -v herdr >/dev/null 2>&1; then herdr server reload-config >/dev/null 2>&1 || true; fi
+  restart_background
   mkdir -p "$DATA_DIR" "$HOME/.local/bin"
   ln -sfn "$REPO/start.sh" "$HOME/.local/bin/herdr-template"
   chmod +x "$REPO/start.sh"
@@ -169,6 +174,14 @@ install_codex() {
     { printf 'model = "gpt-6.3-astra"\nmodel_reasoning_effort = "medium"\n\n'; if [ -f "$config" ]; then cat "$config"; fi; } > "$WORK/config.toml"
     place "$WORK/config.toml" "$config"
   fi
+}
+
+# Copying text from a chat in WSL to Windows (clip/powershell.exe). Someone's own file there is left as it is.
+install_clip() {
+  local target="$HOME/.local/bin/powershell.exe"
+  [ -x /mnt/c/Windows/System32/clip.exe ] || return 0
+  if [ -e "$target" ] && [ "$(readlink "$target")" != "$REPO/clip/powershell.exe" ]; then return 0; fi
+  ln -sfn "$REPO/clip/powershell.exe" "$target"
 }
 
 run_powershell() {
@@ -230,6 +243,7 @@ install_herdr
 install_gh
 apply_settings
 connect_herdr_to_claude
+install_clip
 install_codex
 [ "$WANT_WINDOWS" -eq 1 ] && setup_windows
 

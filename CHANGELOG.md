@@ -2,6 +2,15 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.12.0 – 2026-12-29
+
+- **En agentruta per projekt:** under varje projekts namn i sidopanelen finns nu en egen ruta med chattarna som arbetar där och deras hjälpare.
+- **Agenter totalt överst:** ovanför alla projekt står hur många agenter som arbetar i allt, och hur många av dem som är Opus och Astra. GPT-gränsen ligger i samma ruta.
+- **Säkrare GPT-gräns:** siffrorna hämtas nu från Codex själv en gång i minuten, så det du använder på andra datorer räknas också. En gammal siffra säger när den är från.
+- **En färg per projekt:** herdr byter färg när du går till projektet. Ett nytt projekt får en egen färg, de du redan har är blå tills du skriver till exempel `färg grön` i en chatt där.
+- **En To Do List per projekt:** listan du har i dag finns kvar med allt på, och följer med till det projekt du startar mallen på nästa gång (`herdr-template <mapp>`). De andra projekten börjar med en tom lista.
+- **Kopiera till Windows:** text du markerar i en chatt hamnar i Windows urklipp även när ett annat program är i vägen.
+
 ## 2.10.2 – 2026-12-22
 
 - **Opus 5.6:** mallen känner nu till den nya modellen. Räknaren visar vad den kostar, även för det du redan har använt, och skillen `model-jobs` säger Opus 5.6.

@@ -327,6 +327,7 @@ test('under 10 % left of the 5-hour limit, start, ask and run are refused before
   assert.strictEqual(limitRefusal(null, now), null);
   assert.strictEqual(limitRefusal({ five: { used: 90, resetsAt: reset } }, now), null);
   assert.match(limitRefusal({ five: { used: 98, resetsAt: reset } }, now), /bara 2 % kvar \(nollställs 19:30\)/);
+  assert.match(limitRefusal({ five: { used: 98, resetsAt: null } }, now), /bara 2 % kvar/);
   assert.strictEqual(limitRefusal({ five: { used: 100, resetsAt: now - 1000 } }, now), null, 'a window whose reset passed has started over');
 
   const root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'limit-'));

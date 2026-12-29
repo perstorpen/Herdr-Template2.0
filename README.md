@@ -20,11 +20,13 @@ chattar med Claude igång bredvid varandra, och lägger till det som gör dem l�
 - **Paus vid 95 %**: när nästan hela sessionen (5-timmarsfönstret) är använd stannar chattarna, så att det sista räcker
   till småsaker. Du väljer själv vilken chatt som får fortsätta.
 - **Projekt med ett ord**: `nytt projekt kundportal` i en chatt startar ett projekt i en egen mapp och en egen space i
-  herdr, med alla flikar. Du byter mellan projekten i listan över spaces.
+  herdr, med alla flikar, en egen To Do List och en egen färg. Du byter mellan projekten i listan över spaces.
+- **Agentrutor** i sidopanelen: hur många agenter som arbetar totalt, vad varje projekts chattar gör, och hur mycket av
+  ChatGPT-kontots gräns för Codex som är använt.
 - **Chattarna sparas på GitHub** av sig själva, i ditt eget privata repo `claude-chattar`, ett projekt per rad. Går
   datorn sönder hämtar `hämta chattar` tillbaka allt på en ny dator.
 - **Uppdateringar med ett ord**: statusraden säger till när det finns en ny version, och `uppdatera` hämtar den.
-- **Kommandona** `info`, `uppdatera`, `nytt projekt`, `spara chattar`, `kontroll genomgång`, `to do`, `do list`, `gör punkt N`, `agent`, `time` och `pause`. Skriv `info` i en chatt för att
+- **Kommandona** `info`, `uppdatera`, `nytt projekt`, `färg`, `spara chattar`, `kontroll genomgång`, `to do`, `do list`, `gör punkt N`, `agent`, `time` och `pause`. Skriv `info` i en chatt för att
   se alla.
 
 Allt börjar tomt: listan, räknaren och månaderna fylls när du använder mallen.
@@ -138,24 +140,36 @@ i webbläsaren. Sedan sparas chattarna av sig själva. Utan det fungerar allt an
 Alla fyra är vanliga Claude Code-chattar. Namnen är bara ett förslag på hur du delar upp arbetet. Byt flik med musen
 eller **Tab**.
 
-### Agentrutan
+### Agentrutorna
 
-I sidopanelen till vänster, under den första spacen och precis ovanför **new** och **menu**, ligger en ruta med blå ram
-som hela tiden visar vilka agenter som arbetar. Överst står **Agenter totalt** med en enda siffra: alla chattar och
-alla hjälpare tillsammans (kommandon som körs i bakgrunden räknas inte). Under den står hur många chattar,
-Opus-hjälpare och Astra-hjälpare (Codex) som är aktiva, och en rad per chatt med dess hjälpare (`Main Building Opus 1 Astra 1`, `arbetar` eller `väntar på dig`). Den
-uppdateras varannan sekund. En chatt räknas när herdr ser den arbeta eller vänta på dig. Om kommandon fortfarande körs i
-bakgrunden efter att chatten avslutat sin tur syns chatten kvar med antalet jobb, till exempel `Jobb 2`.
-En Opus-hjälpare räknas tills Claude Code har skrivit att den är klar och en Astra-hjälpare medan Codex körs i dess ruta. Står det
-`Läget går inte att läsa` har något inte gått att läsa, och då visas ingen gissning. Rutan blir så hög att den når ner
-till new/menu, 5–12 rader. Är fönstret högt så att det blir luft under rutan: dra raden med new och menu uppåt
-med musen. Rutan följer med när du flyttar raden.
+I sidopanelen till vänster visar rutorna hela tiden vilka agenter som arbetar. De uppdateras varannan sekund.
 
-Under agentrutan ligger rutan **GPT-gräns · nollställs**. Den visar hur mycket av ChatGPT-kontots gränser för Codex som är
-använt: 5-timmarsgränsen (`5 h`) och veckogränsen (`Vecka`), och när var och en nollställs, till exempel
-`5 h    86 %   18:35` och `Vecka  45 %   sön 17:18`. Siffrorna läses ur Codex egna loggar (`~/.codex/sessions`), som Codex
-skriver vid varje svar, så de stämmer med senaste gången Codex användes. När en gräns har passerat sin tid står det
-`0 %   ny period`. Under 10 % kvar av 5-timmarsgränsen vägrar `codex-agent` att starta Codex-agenter, och Opus tar delen i stället. Rutan tar 4 rader längst ner, och agentrutan får resten. Har Codex aldrig använts syns ingen gränsruta.
+**Agenter totalt** ligger överst, ovanför alla projekt. Siffran längst till vänster är alla chattar och alla hjälpare i alla
+projekt tillsammans, och bredvid står hur många av dem som är Opus (alla Claude-chattar och Claude-hjälpare) och hur många som är Astra (Codex). Kommandon som körs
+i bakgrunden räknas inte.
+
+I samma ruta ligger **GPT-gränsen**: hur mycket av ChatGPT-kontots gränser för Codex som är använt, 5-timmarsgränsen (`5 h`)
+och veckogränsen (`Vecka`), och när var och en nollställs, till exempel `5 h    86 %   18:35` och `Vecka  45 %   sön 17:18`.
+Mallen frågar Codex själv en gång i minuten, så det du använder på andra datorer räknas också. Går det inte att fråga används
+Codex egna loggar här på datorn. Är siffran äldre än tio minuter står klockslaget den är från i rutans rubrik. När en gräns
+har passerat sin tid står det `0 %   ny period`. Under 10 % kvar av 5-timmarsgränsen vägrar `codex-agent` att starta
+Codex-agenter, och Opus tar delen i stället. Har Codex aldrig använts syns ingen gräns.
+
+**Aktiva agenter** är en egen ruta under varje projekts namn, med en rad per chatt och dess hjälpare (`Main Building Opus 1
+Astra 1`, `arbetar` eller `väntar på dig`). En chatt räknas när herdr ser den arbeta eller vänta på dig. Om kommandon
+fortfarande körs i bakgrunden efter att chatten avslutat sin tur syns chatten kvar med antalet jobb, till exempel `Jobb 2`.
+En Opus-hjälpare räknas tills Claude Code har skrivit att den är klar och en Astra-hjälpare medan Codex körs i dess ruta.
+Står det `Läget går inte att läsa` har något inte gått att läsa, och då visas ingen gissning.
+
+Får rutorna inte plats blir de lägre, och chattar som inte ryms står som `+2 till`. Dra då raden med **new** och **menu**
+nedåt med musen.
+
+### En färg per projekt
+
+Varje projekt kan ha en egen färg, så att du direkt ser vilket du är i: herdr byter färg när du går till projektet. Ett nytt
+projekt får en färg som inget annat har, så länge det finns en ledig. Alla andra är blå tills du väljer något annat: skriv `färg grön` i en av projektets
+chattar. Färgerna är blå, röd, grön, lila, orange, turkos, rosa och gul. Färgen följer projektets namn i listan över spaces,
+så byter du namn på en space väljer du färgen igen.
 
 ### Kommandon
 
@@ -171,6 +185,7 @@ Skriv dem som ett eget meddelande i en chatt.
 | `gör punkt 3` | Chatten gör punkt 3 (vilket nummer som helst). |
 | `nytt projekt <namn>` | Startar ett projekt i mappen `~/projekt/<namn>` och öppnar det i en egen space i herdr, med alla flikar. Byt mellan projekten i listan över spaces. |
 | `öppna projekt <namn>` | Öppnar ett projekt du redan har, eller visar dess space om den är öppen. `projekt` visar alla dina projekt. |
+| `färg <namn>` | Ger projektet chatten hör till en egen färg i herdr, till exempel `färg grön`. `färg` visar vilka som finns. |
 | `spara chattar` | Sparar alla chattar på GitHub nu och säger hur det gick. Annars sker det av sig självt, högst var 20:e minut, när en chatt har svarat. |
 | `hämta chattar` | Hämtar alla sparade chattar till den här datorn, till exempel en ny. Öppna en med `/resume` i projektets chattar. |
 | `agent 2 <uppgift>` | Uppgiften körs med 2 extra agenter som jobbar samtidigt. `agent 0` betyder inga, `agent rec` låter chatten välja. |
@@ -197,7 +212,7 @@ en grön rad `100 % KLART`. Chatten avslutar inte sitt svar medan dess agenter a
 
 Varje projekt är en mapp i `~/projekt/` och en egen space i herdr. `nytt projekt kundportal` gör mappen, öppnar spacen
 med alla flikar och startar chattarna där. Allt i ett projekts chattar jobbar i dess mapp, och Kontroll är projektets
-egen. To Do List är en och samma lista i alla projekt.
+egen. To Do List är också projektets egen.
 
 Chattarna sparas i ditt privata GitHub-repo `claude-chattar` (det skapas första gången, alltid privat, och inget skickas
 till ett repo som inte är privat). Under **Releases** där har varje projekt en egen rad med sin mapp som namn, och varje
@@ -206,6 +221,9 @@ nyckel eller ett lösenord skickas inte; `spara chattar` säger vilken. På en n
 `gh auth login` och skriv `hämta chattar`.
 
 ### To Do List
+
+Varje projekt har sin egen lista. Hade du mallen före version 2.12.0 fanns det en enda lista: den följer med till det projekt du
+startar mallen på nästa gång (`herdr-template <mapp>`), med allt som stod på den, och de andra projekten börjar med en tom.
 
 | Färg | Betyder |
 |---|---|
@@ -307,6 +325,7 @@ Ta bort Herdr-Template2.0 åt mig. Följ instruktionerna i https://raw.githubuse
 | `herdr-template: command not found` | Starta om terminalen. Hjälper det inte: `source ~/.bashrc`. |
 | Statusraden visar `väntar på data` vid Session och Vecka | Det visas tills chatten har fått sitt första svar. Med en API-nyckel i stället för ett abonnemang kommer de raderna aldrig. |
 | Knapparna under skrivrutan syns inte | Starta en ny chatt (`/exit` och sedan `claude`, eller starta om mallen). Kontrollera att `CLAUDE_CODE_PLUGIN_DIRS` i `~/.claude/settings.json` pekar på `~/Herdr-Template2.0/mod`. |
+| Text du kopierar i en chatt kommer inte med till Windows | Starta om chatten efter en uppdatering. Mallen kopierar på ett sätt som fungerar även när ett annat program håller i Windows urklipp. |
 | `to do` lägger inget på listan | Det tar några sekunder, eftersom Claude Haiku skriver punkterna. Fliken To Do List öppnas av sig själv om den saknas. |
 | En chatt säger att den är pausad | Över 95 % av sessionen är använd. Skriv `fortsätt` för att låta den jobba ändå, eller `pause off` för att stänga av pausen. |
 | `Could not resolve host: github.com` | Ubuntu har tappat nätverket, vanligt i en nyinstallerad WSL. Skriv `wsl --shutdown` i PowerShell, öppna Ubuntu igen och prova på nytt. |
@@ -318,11 +337,14 @@ Ta bort Herdr-Template2.0 åt mig. Följ instruktionerna i https://raw.githubuse
 | Vad | Var |
 |---|---|
 | Mallen själv | `~/Herdr-Template2.0` |
-| To Do List, räknaren, månaderna, pausens inställning, effort per chatt | `~/.claude/herdr-template/` |
+| Räknaren, månaderna, pausens inställning, effort per chatt | `~/.claude/herdr-template/` |
 | Kontroll | `kontroll.jsonl` i projektmappen |
 | Projekten | `~/projekt/` |
 | Chattarna | `~/.claude/projects/`, och sparade i ditt privata GitHub-repo `claude-chattar` |
-| Agentrutan | `agentbox/` i mallen; den startas med `herdr-template` |
+| To Do-listorna | en fil per projekt i `~/.claude/herdr-template/todo/`; listan från före 2.12.0 är `~/.claude/herdr-template/todo-list.json` |
+| Projektens färger | `~/.claude/herdr-template/colours.json` |
+| Agentrutorna och färgbytet | `agentbox/` och `theme/` i mallen; de startas med `herdr-template` |
+| Kopieringen från chattarna till Windows | `~/.local/bin/powershell.exe`, en länk till `clip/` i mallen |
 | Codex regler, inställningar och inloggning | `~/.codex/` (`AGENTS.md`, `config.toml`); hjälparnas arbetskopior i `~/codex-worktrees/` |
 | Skillen model-jobs | `~/.claude/skills/model-jobs/` och `~/.codex/skills/model-jobs/` |
 | Claude Codes inställningar, som mallen lagt till i | `~/.claude/settings.json` |
@@ -347,5 +369,8 @@ Mallen kan hämtas och användas av vem som helst. Ändringar i själva repot p�
 | `info`, `uppdatera`, `pause`, `agent`, `time`, `projekt`, klockan bakom Uppdrag | `hooks/` |
 | Versionen och vad som är nytt | `version.txt`, `CHANGELOG.md` |
 | herdrs utseende | `config/herdr-config.toml` |
+| Agentrutorna och GPT-gränsen | `agentbox/` |
+| En färg per projekt och kommandot `färg` | `theme/` |
+| Kopieringen till Windows | `clip/powershell.exe` |
 
 Testerna: `./test.sh`.

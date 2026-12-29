@@ -172,20 +172,20 @@ function ui() {
 }
 
 // The ChatGPT limit comes first (a chat once started Codex helpers with 98 % of it used): with under 10 % of the 5-hour window left, no Codex agent is started and none is given a
-// new task; Opus does the part instead. The limit is read from Codex's own session logs, as the GPT limit box in herdr's
-// sidebar reads it (agentbox/usage.js). No reading, or a window whose reset has passed, is no refusal.
-const { readUsage, resetText } = require('../agentbox/usage.js');
+// new task; Opus does the part instead. The limit is asked for from Codex itself, as for the box in herdr's
+// sidebar (agentbox/usage.js), so use on other computers counts too. No reading, or a window whose reset has passed, is no refusal.
+const { readUsage, usageNow, resetText } = require('../agentbox/usage.js');
 const MIN_LEFT = 10;
 function limitRefusal(usage, now = Date.now()) {
   const five = usage && usage.five;
-  if (!five || now >= five.resetsAt) return null;
+  if (!five || (five.resetsAt !== null && now >= five.resetsAt)) return null;
   const left = Math.max(0, 100 - five.used);
   if (left >= MIN_LEFT) return null;
-  return `ChatGPT:s 5-timmarsgräns har bara ${Math.floor(left)} % kvar (nollställs ${resetText(five.resetsAt, now)}). Under ${MIN_LEFT} % kvar startas ingen Codex-agent och ingen får ett nytt uppdrag: låt Opus göra delen (chatten själv eller en fork) och säg det i rapporten.`;
+  return `ChatGPT:s 5-timmarsgräns har bara ${Math.floor(left)} % kvar (nollställs ${five.resetsAt === null ? 'okänt när' : resetText(five.resetsAt, now)}). Under ${MIN_LEFT} % kvar startas ingen Codex-agent och ingen får ett nytt uppdrag: låt Opus göra delen (chatten själv eller en fork) och säg det i rapporten.`;
 }
 function checkLimit() {
   let usage = null;
-  try { usage = readUsage(process.env.CODEX_SESSIONS_DIR || undefined); } catch { /* no reading is no refusal */ }
+  try { usage = process.env.CODEX_SESSIONS_DIR ? readUsage(process.env.CODEX_SESSIONS_DIR) : usageNow(); } catch { /* no reading is no refusal */ }
   const refusal = limitRefusal(usage);
   if (refusal) die(refusal);
 }

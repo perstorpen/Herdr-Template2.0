@@ -2,7 +2,8 @@
 'use strict';
 // Projects. A UserPromptSubmit hook: the chat answers at once, without going to Claude.
 //   nytt projekt <namn>     makes the folder ~/projekt/<namn> and opens it in a space of its own in herdr, with the
-//                           template's tabs (the chats, To Do List, Kontroll, Codex) working in that folder
+//                           template's tabs (the chats, To Do List, Kontroll, Codex) working in that folder, and a
+//                           colour no other project has (theme/colours.js)
 //   öppna projekt <namn>    the same for a project that is there: its space is opened, or shown if it is open already
 //   projekt                 lists the projects
 // Every project's chats are saved on GitHub as a project of their own (chats/chats.js names them by their folder).
@@ -12,6 +13,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const { choose, colourForNew } = require('../theme/colours.js');
 
 const ROOT = process.env.HERDR_TEMPLATE_PROJECTS || path.join(os.homedir(), 'projekt');
 const START = process.env.HERDR_TEMPLATE_START || path.join(__dirname, '..', 'start.sh');
@@ -52,10 +54,12 @@ function answer(command) {
   if (command.open && !there) return `Det finns inget projekt som heter ${name}. Skriv  projekt  för att se dina, eller  nytt projekt ${name}  för att starta det.`;
   if (!process.env.HERDR_SOCKET_PATH) return 'Projekt öppnas i herdr. Starta mallen med  herdr-template  och skriv det i en chatt där.';
   fs.mkdirSync(folder, { recursive: true });
+  const colour = colourForNew(name);
+  if (!there) choose(name, colour);
   spawn('bash', [START, '--space', folder], { detached: true, stdio: 'ignore' }).unref();
   return there
     ? `Projektet ${name} öppnas i sin space (${shown(folder)}).`
-    : `Projektet ${name} är startat i mappen ${shown(folder)} och öppnas i en egen space med alla flikar. Byt mellan projekten i listan över spaces i herdr. Chattarna där sparas på GitHub som ett eget projekt.`;
+    : `Projektet ${name} är startat i mappen ${shown(folder)} och öppnas i en egen space med alla flikar. Byt mellan projekten i listan över spaces i herdr. Dess färg är ${colour}, och  färg  i en chatt där byter den. Chattarna där sparas på GitHub som ett eget projekt.`;
 }
 
 function main() {

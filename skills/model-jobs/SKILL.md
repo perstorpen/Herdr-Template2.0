@@ -93,7 +93,7 @@ they route by kind of job, as below.
 ## When the ChatGPT limit runs low
 
 Every Codex agent, the Codex window's own too, uses one ChatGPT limit: a 5-hour window and a week. Five helpers at once have
-used most of a 5-hour window in about ten minutes, so the limit is looked at, not assumed. The GPT limit box in herdr's
+used most of a 5-hour window in about ten minutes, so the limit is looked at, not assumed. The box Agenter totalt in herdr's
 sidebar shows it (`5 h`, `Vecka`, and when each resets).
 
 - **Under 10 % left of the 5-hour limit: no Codex agent.** `codex-agent start`, `ask` and `run` refuse and say how much is

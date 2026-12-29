@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Stands before Windows' powershell.exe on PATH in WSL (linked into ~/.local/bin) and takes one job from it: putting text on the
+# Windows clipboard. Claude Code copies a selection with `powershell.exe … Set-Clipboard -Value ([Console]::In.ReadToEnd())`, and
+# that is refused, leaving the clipboard empty, on a PC where another program opens the clipboard at every change
+# (AMD's Radeon Software does; "Requested Clipboard operation did not succeed"). clip.exe gets through there, so the text goes that
+# way. Every other call goes to the real powershell.exe as it came.
+#   CLIP_EXE, POWERSHELL_EXE: other programs to run, for the test.
+clip="${CLIP_EXE:-/mnt/c/Windows/System32/clip.exe}"
+real="${POWERSHELL_EXE:-/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe}"
+
+copy='Set-Clipboard -Value ([Console]::In.ReadToEnd())'
+command="${*: -1}"
+command="${command#'[Console]::InputEncoding = [Text.Encoding]::UTF8; '}"
+[ "$command" = "$copy" ] || exec "$real" "$@"
+[ -x "$clip" ] || exec "$real" "$@"
+
+text=$(mktemp) || exec "$real" "$@"
+trap 'rm -f "$text"' EXIT
+cat > "$text"
+# UTF-16 without a mark: clip.exe knows it by itself, and would leave the mark as an unseen character first in the text. Only a
+# single letter such as å is too little for it to go by, and goes in Windows' old letter table instead.
+code=UTF-16LE
+if [ "$(wc -c < "$text")" -le 2 ] && iconv -f UTF-8 -t CP850 "$text" >/dev/null 2>&1; then code=CP850; fi
+for wait in 0.1 0.2 0.4 0; do
+  iconv -c -f UTF-8 -t "$code" "$text" | "$clip" 2>/dev/null && exit 0
+  sleep "$wait"
+done
+"$real" "$@" < "$text"
