@@ -5,9 +5,9 @@ import { gruppera, kortTid, versionsTid, storlekText, typAv, mdTrad, sakerLank, 
 const post = (id, space, flik, andrad) => ({ id, space, flik, andrad });
 
 test('groups by space and chat, what changed last first', () => {
-  const g = gruppera([post(1, 'Hemma', 'Questions', 10), post(2, 'Jobbet', 'BP', 30), post(3, 'Hemma', 'Building', 20), post(4, 'Hemma', 'Questions', 40), post(5, '', '', 5)]);
+  const g = gruppera([post(1, 'Hemma', 'Questions', 10), post(2, 'Jobbet', 'Planering', 30), post(3, 'Hemma', 'Building', 20), post(4, 'Hemma', 'Questions', 40), post(5, '', '', 5)]);
   assert.deepEqual(g.map((s) => [s.namn, s.flikar.map((f) => [f.namn, f.poster.map((p) => p.id)])]), [
-    ['Hemma', [['Questions', [4, 1]], ['Building', [3]]]], ['Jobbet', [['BP', [2]]]], ['Övrigt', [['', [5]]]],
+    ['Hemma', [['Questions', [4, 1]], ['Building', [3]]]], ['Jobbet', [['Planering', [2]]]], ['Övrigt', [['', [5]]]],
   ]);
   assert.deepEqual(gruppera([]), []);
 });
