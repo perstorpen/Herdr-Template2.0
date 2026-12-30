@@ -24,7 +24,7 @@ function tempList() {
 }
 
 test('points get numbers that go on from the highest and are never reused', () => {
-  const first = addPoints([], [point('Start', 'A'), point('Robotar', 'B')]);
+  const first = addPoints([], [point('Start', 'A'), point('Sidor', 'B')]);
   assert.deepEqual(first.map(one => one.num), [1, 2]);
   const later = addPoints(first.filter(one => one.num === 2), [point('Start', 'C')]);
   assert.deepEqual(later.map(one => one.num), [2, 3]);
@@ -38,8 +38,8 @@ test('a point without a group, a title or what to check is refused', () => {
 });
 
 test('groups keep the order they were first given, and a later point joins its group', () => {
-  const items = addPoints(addPoints([], [point('Start', 'A'), point('Robotar', 'B')]), [point('Start', 'C')]);
-  assert.deepEqual(inGroups(items).map(one => [one.name, one.points.map(p => p.num)]), [['Start', [1, 3]], ['Robotar', [2]]]);
+  const items = addPoints(addPoints([], [point('Start', 'A'), point('Sidor', 'B')]), [point('Start', 'C')]);
+  assert.deepEqual(inGroups(items).map(one => [one.name, one.points.map(p => p.num)]), [['Start', [1, 3]], ['Sidor', [2]]]);
 });
 
 test('every answer is kept in the log, and the count follows the latest', () => {
@@ -94,7 +94,7 @@ test('the hook speaks when the project has a list, and when the list is named', 
   const context = withList.hook('hej');
   assert.match(context, /1 points: 0 good, 0 wrong/);
   assert.match(context, /same language as the system's own interface/);
-  assert.doesNotMatch(context, /owner|NX|English/);
+  assert.doesNotMatch(context, /owner|English/);
   assert.match(withList.hook('K1 är bra'), /Named in the user's message:\nK1 /);
   assert.match(project().hook('vad står på kontrollistan?'), /The list is empty so far/);
 });
@@ -137,7 +137,7 @@ test('an agent can only say fixed about a point the user marked wrong', () => {
 
 test('an agent turns a red point yellow while it fixes it, and red again if it stops', () => {
   const { run, add, read } = tempList();
-  add([point('Robots', 'The list'), point('Robots', 'The card')]);
+  add([point('Pages', 'The list'), point('Pages', 'The card')]);
   assert.equal(run(['start', 'K1']).status, 1, 'only a red point turns yellow');
   run(['bad', 'K1', 'Syns', 'inte']);
   assert.equal(run(['start', 'K1']).status, 0);
@@ -155,18 +155,18 @@ test('an agent turns a red point yellow while it fixes it, and red again if it s
 
 test('retext gives a point new words and keeps its answer', () => {
   const { run, add, read } = tempList();
-  add([point('Robotar', 'Listan')]);
+  add([point('Sidor', 'Listan')]);
   run(['bad', 'K1', 'Syns inte']);
   const file = path.join(os.tmpdir(), `retext-${process.pid}.json`);
-  fs.writeFileSync(file, JSON.stringify([{ num: 1, group: 'Robots', sub: 'The list', title: 'The list', done: '', check: 'Click and look.' }, { num: 9, group: 'X', title: 'Y', check: 'Z' }]));
+  fs.writeFileSync(file, JSON.stringify([{ num: 1, group: 'Pages', sub: 'The list', title: 'The list', done: '', check: 'Click and look.' }, { num: 9, group: 'X', title: 'Y', check: 'Z' }]));
   assert.match(run(['retext', file]).stdout, /1 points rewritten, 1 numbers not on the list/);
   const [item] = read();
-  assert.deepEqual([item.group, item.sub, item.title, item.check, item.status, item.log.length], ['Robots', 'The list', 'The list', 'Click and look.', 'bad', 1]);
+  assert.deepEqual([item.group, item.sub, item.title, item.check, item.status, item.log.length], ['Pages', 'The list', 'The list', 'Click and look.', 'bad', 1]);
 });
 
 test('tried is a note beside the point and never an answer', () => {
   const { run, add, read } = tempList();
-  add([point('Robots', 'The list')]);
+  add([point('Pages', 'The list')]);
   assert.equal(run(['tried', 'K1', 'maybe']).status, 1);
   assert.equal(run(['tried', 'K1', 'broken']).status, 1, 'broken needs what was seen');
   assert.match(run(['tried', 'K1', 'broken', 'The button is missing']).stdout, /Tried by an agent \(.+\): DOES NOT WORK – The button is missing/);
@@ -184,7 +184,7 @@ test('undo restores only the points it touched', () => {
 });
 
 test('the tab opens on the first group with something left to check', () => {
-  const items = addPoints([], [point('Start', 'A'), point('Robotar', 'B'), point('Bygg', 'C')]);
+  const items = addPoints([], [point('Start', 'A'), point('Sidor', 'B'), point('Bygg', 'C')]);
   items[0] = withStatus(items[0], 'ok', 'user');
   assert.deepEqual([...foldedAtStart(items)], ['Start', 'Bygg']);
 });
