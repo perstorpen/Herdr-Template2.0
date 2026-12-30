@@ -1,0 +1,21 @@
+{
+  "hamta": {
+    "pdf": "Läser, slår ihop, delar och fyller i PDF-filer",
+    "docx": "Skapar och ändrar Word-dokument",
+    "xlsx": "Skapar och ändrar Excel-ark, med formler och diagram",
+    "pptx": "Skapar och ändrar PowerPoint-presentationer",
+    "skill-creator": "Hjälper dig att göra egna skills och prova dem"
+  },
+  "mallen": {
+    "grill-me": "Frågar ut dig om en idé tills planen håller",
+    "grilling": "Själva frågorna bakom grill-me",
+    "handoff": "Sammanfattar chatten så att en ny chatt kan ta över",
+    "codebase-design": "Delar upp ett system i tydliga delar som är lätta att ändra",
+    "writing-plans": "Skriver en plan steg för steg före ett större bygge",
+    "ui-ux-pro-max": "Hjälper till att välja stil, färger, typsnitt och diagram",
+    "web-design-guidelines": "Granskar en sidas design mot en lista med regler",
+    "dispatching-parallel-agents": "Delar upp arbete på flera agenter samtidigt",
+    "writing-for-agents": "Hjälper till att skriva egna skills och CLAUDE.md-filer",
+    "model-jobs": "Säger vilka jobb som passar Claude och vilka som passar Codex"
+  }
+}

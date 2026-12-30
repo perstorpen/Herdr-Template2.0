@@ -1,0 +1,161 @@
+#!/usr/bin/env node
+'use strict';
+// The skills one can choose from, one at a time. Copies a chosen one from paket/ to ~/.claude/skills/. Each folder it puts there carries
+// a mark of its own, put in place together with it, so that a skill that is the person's own is never replaced or removed.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+
+const HERE = path.dirname(fs.realpathSync(__filename));
+const LIST = JSON.parse(fs.readFileSync(path.join(HERE, 'lista.json'), 'utf8'));
+const TARGET = path.join(os.homedir(), '.claude', 'skills');
+const BACKUPS = path.join(os.homedir(), '.herdr-template-backups');
+const CHOOSER = 'valj-skills'; // the skill that knows this command
+const MARK = '.herdr-skills.json'; // { name, print: the fingerprint of what was put in }
+const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+const place = name => path.join(TARGET, name);
+const source = name => (name === CHOOSER ? path.join(HERE, 'skill') : path.join(HERE, 'paket', name));
+const there = name => fs.lstatSync(place(name), { throwIfNoEntry: false }) !== undefined;
+
+function readMark(dir) {
+  try {
+    if (!fs.lstatSync(dir).isDirectory()) return null; // a link is the person's own
+    const mark = JSON.parse(fs.readFileSync(path.join(dir, MARK), 'utf8'));
+    return typeof mark.name === 'string' && /^[0-9a-f]{64}$/.test(mark.print) ? mark : null;
+  } catch { return null; }
+}
+const isOurs = name => readMark(place(name))?.name === name;
+const ours = () => (fs.existsSync(TARGET) ? fs.readdirSync(TARGET).filter(isOurs) : []);
+
+// Python leaves *.pyc in __pycache__ behind when a skill's scripts have run: not a change by the person.
+function fingerprint(dir) {
+  const hash = crypto.createHash('sha256');
+  const walk = (folder, prefix) => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if ((!prefix && entry.name === MARK) || (path.basename(prefix) === '__pycache__' && entry.isFile() && entry.name.endsWith('.pyc'))) continue;
+      const file = path.join(folder, entry.name);
+      if (entry.isDirectory()) walk(file, `${prefix}${entry.name}/`);
+      else hash.update(`${prefix}${entry.name}\0`).update(entry.isSymbolicLink() ? fs.readlinkSync(file) : fs.readFileSync(file)).update('\0');
+    }
+  };
+  walk(dir, '');
+  return hash.digest('hex');
+}
+
+// A folder that has been moved aside is thrown away only when it is just what was put in. Anything else is kept.
+function discard(aside, name) {
+  const mark = readMark(aside);
+  if (mark?.name === name && fingerprint(aside) === mark.print) { fs.rmSync(aside, { recursive: true }); return ''; }
+  const backup = path.join(BACKUPS, `skill-${name}-${Date.now()}`);
+  fs.mkdirSync(BACKUPS, { recursive: true });
+  fs.renameSync(aside, backup);
+  return mark ? `Du hade ändrat i ${name}. Din version finns i ${backup}` : `En mapp som blev över efter ett avbrott är flyttad till ${backup}`;
+}
+
+// A new folder of its own beside the skills, with a name nobody has: ny = being filled, ut = on its way out, byt = making room for a new
+// version. Out of its place first and looked at after, so that what is looked at is what goes.
+const temporary = (kind, name) => fs.mkdtempSync(path.join(TARGET, `.herdr-skills-${kind}-${process.pid}-${name}-`));
+function moveAside(kind, name) {
+  const aside = temporary(kind, name);
+  fs.renameSync(place(name), aside); // takes the place of the empty folder
+  return aside;
+}
+
+// What a run that was cut off left behind. Making room for a new version: the former one goes back. Anything else is looked at as usual.
+function settle() {
+  for (const entry of fs.existsSync(TARGET) ? fs.readdirSync(TARGET) : []) {
+    const left = /^\.herdr-skills-(ny|ut|byt)-(\d+)-([a-z0-9-]+)-[A-Za-z0-9]{6}$/.exec(entry);
+    if (!left) continue;
+    try { process.kill(Number(left[2]), 0); continue; } catch (error) { if (error.code !== 'ESRCH') continue; }
+    const [, kind, , name] = left;
+    const dir = path.join(TARGET, entry);
+    if (!fs.lstatSync(dir).isDirectory()) continue;
+    if (!fs.readdirSync(dir).length) fs.rmdirSync(dir);
+    else if (kind === 'byt' && !there(name)) fs.renameSync(dir, place(name));
+    else { const kept = discard(dir, name); if (kept) console.log(kept); }
+  }
+}
+
+function put(name) {
+  fs.mkdirSync(TARGET, { recursive: true });
+  const next = temporary('ny', name);
+  fs.cpSync(source(name), next, { recursive: true });
+  fs.writeFileSync(path.join(next, MARK), JSON.stringify({ name, print: fingerprint(source(name)) }), { flag: 'wx' });
+  fs.chmodSync(next, 0o755); // mkdtemp makes it private
+  const aside = isOurs(name) ? moveAside('byt', name) : null;
+  try { fs.renameSync(next, place(name)); } catch (error) {
+    fs.rmSync(next, { recursive: true, force: true });
+    if (aside && !there(name)) fs.renameSync(aside, place(name));
+    throw error;
+  }
+  return aside ? discard(aside, name) : '';
+}
+
+function list() {
+  const row = (name, text, mark) => `  ${mark} ${name.padEnd(28)} ${text}`;
+  const status = name => (isOurs(name) ? '✔' : there(name) ? '•' : ' ');
+  return ['SKILLS ATT VÄLJA', ...Object.entries(LIST.hamta).map(([name, text]) => row(name, text, status(name))),
+    '', 'FÖLJER REDAN MED MALLEN', ...Object.entries(LIST.mallen).map(([name, text]) => row(name, text, there(name) ? '✔' : ' ')),
+    '', '✔ = du har den   • = du har en egen med samma namn, och den lämnas i fred',
+    'Säg till chatten vilken du vill ha, till exempel "hämta skillen pdf". Flera på en gång går också bra.',
+    `Hela listan med förklaringar: ${path.join(HERE, 'SKILLS.md')}`].join('\n');
+}
+
+function fetchOne(name) {
+  if (has(LIST.mallen, name)) return [true, `${name} följer redan med mallen.`];
+  if (!has(LIST.hamta, name)) return [false, `Det finns ingen skill som heter ${name} i listan.`];
+  if (there(name) && !isOurs(name)) return [false, `Du har redan en egen skill som heter ${name}. Den är orörd, och listans version lades inte in.`];
+  const again = there(name);
+  const kept = put(name);
+  return [true, `${name} är ${again ? 'inlagd på nytt' : 'hämtad'}.${kept ? `\n${kept}` : ''}`];
+}
+
+function removeOne(name) {
+  if (!isOurs(name)) return [false, `${name} är inte hämtad härifrån, så den lämnas som den är.`];
+  const kept = discard(moveAside('ut', name), name);
+  return [true, `${name} är borttagen.${kept ? `\n${kept}` : ''}`];
+}
+
+// After a new version of the list: the chosen ones that it changed. One the person took away by hand stays away.
+function refresh() {
+  for (const name of ours()) {
+    if (!has(LIST.hamta, name) || readMark(place(name)).print === fingerprint(source(name))) continue;
+    const kept = put(name);
+    console.log(`${name} är uppdaterad.${kept ? `\n${kept}` : ''}`);
+  }
+}
+
+function main([action = 'lista', ...names]) {
+  if (action === 'lista') return console.log(list());
+  settle();
+  if (action === 'installera') { // by installera.sh
+    if (there(CHOOSER) && !isOurs(CHOOSER)) { console.log(`Det finns redan en annan skill som heter ${CHOOSER} (${place(CHOOSER)}).`); process.exitCode = 1; return undefined; }
+    const kept = put(CHOOSER);
+    if (kept) console.log(kept);
+    return refresh();
+  }
+  if (action === 'avinstallera') { // by ta-bort.sh
+    for (const name of ours()) { const [, text] = removeOne(name); if (name !== CHOOSER || text.includes('\n')) console.log(text); }
+    return undefined;
+  }
+  const act = { hamta: fetchOne, 'hämta': fetchOne, 'ta-bort': removeOne }[action];
+  if (!act || !names.length) {
+    console.log('herdr-skills lista | hamta <namn> [<namn> ...] | ta-bort <namn> [<namn> ...]');
+    process.exitCode = 1;
+    return undefined;
+  }
+  let fetched = false;
+  for (const name of names) {
+    let answer;
+    try { answer = act(name.toLowerCase()); } catch (error) { answer = [false, `${name} gick inte: ${error.message}`]; }
+    const [ok, text] = answer;
+    console.log(text);
+    if (!ok) process.exitCode = 1; else if (act === fetchOne) fetched = true;
+  }
+  if (fetched) console.log('Skills du har hämtat fungerar i alla projekt. Syns en inte i chatten, så öppna en ny chatt.');
+  return undefined;
+}
+
+main(process.argv.slice(2));
