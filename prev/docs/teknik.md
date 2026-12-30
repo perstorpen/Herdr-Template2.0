@@ -12,7 +12,7 @@ UI text is Swedish, code and comments are plain English.
 | `prev` | the command (node, executable, symlinked to `~/.local/bin/prev`) |
 | `app/server.mjs`, `app/lager.mjs`, `app/gemensamt.mjs` | the server, the store, and what the command shares with them |
 | `app/fonster.mjs`, `windows/fonster.ps1`, `windows/genvag.ps1`, `windows/prev.ico` | the Windows window and the shortcut |
-| `app/web/*` | the page: `index.html`, `app.js`, `stil.css`, `ikon.svg`, `vendor/` |
+| `app/web/*` | the page: `index.html`, `app.js`, `stil.css`, `ikon.svg`, `vendor/`. A new logo: `ikon.svg` and `windows/prev.ico`, and raise the number in `ikon.svg?2` in `index.html`, or Edge keeps the old one |
 | `windows/ta-bort.ps1`, `installera.sh`, `ta-bort.sh`, `skill/`, `NYTT.md` | laying out and taking away as an extra in the herdr template |
 | `dev/*.test.mjs` | tests (`node --test dev/`) |
 

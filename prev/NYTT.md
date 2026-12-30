@@ -1,8 +1,12 @@
 # Nytt i PreV
 
+## 1.1.2 – 2026-12-30
+
+- **Den nya loggan** syns nu också i ett fönster som redan är öppet.
+
 ## 1.1.1 – 2026-12-30
 
-- **Ny logga:** ett blått P med ett tänt fönster i. Den syns i fönstret, i aktivitetsfältet och på genvägen. Är fönstret öppet när du uppdaterar, så stäng det och öppna det igen.
+- **Ny logga:** ett blått P med ett tänt fönster i. Den syns i fönstret, i aktivitetsfältet och på genvägen.
 
 ## 1.1.0 – 2026-12-30
 
