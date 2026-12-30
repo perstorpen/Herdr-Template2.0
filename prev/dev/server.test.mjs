@@ -100,6 +100,72 @@ test('addresses, fixed names, text, and what cannot be shown', async () => {
   assert.equal((await visa({})).kod, 400);
 });
 
+test('a question: asked, answered into the chat that asked, and only from the page', async () => {
+  const logg = path.join(T, 'herdr.log'), lage = path.join(T, 'lage.json'), herdr = path.join(T, 'herdr');
+  const satt = (d) => fs.writeFileSync(lage, JSON.stringify(d));
+  // a herdr of our own: says who sits in the pane, and writes down what it is asked to type
+  fs.writeFileSync(herdr, `#!${process.execPath}
+const fs = require('fs'), d = JSON.parse(fs.readFileSync(${JSON.stringify(lage)}, 'utf8')), a = process.argv.slice(2);
+if (a[1] === 'get') console.log(JSON.stringify(d.agent ? { result: { agent: d.agent } } : { error: { code: 'agent_not_found', message: 'x' } }));
+else { if (d.fel) { console.log(JSON.stringify({ error: d.fel })); process.exit(1); } fs.appendFileSync(${JSON.stringify(logg)}, JSON.stringify(a) + '\\n'); console.log('{"result":{}}'); }
+`, { mode: 0o755 });
+  const claude = { agent: 'claude', agent_session: { value: 's1' }, terminal_id: 't1' }, chatt = { ruta: 'w1:p1', agent: 'claude', session: 's1', terminal: 't1', herdr };
+  const f = skriv('fraga/index.html', '<h1 data-val="B">hej</h1>'), fraga = { text: 'Vilken?', val: ['A', 'B'], chatt };
+  for (const fel of [{ ...fraga, val: ['A'] }, { ...fraga, val: ['A', 'A'] }, { ...fraga, text: ' ' }, { ...fraga, chatt: {} }]) assert.equal((await visa({ kalla: f, fraga: fel })).kod, 400);
+  const p = (await visa({ kalla: f, fraga })).post;
+  const { id: fid, ...synligt } = p.fraga;
+  assert.deepEqual(synligt, { text: 'Vilken?', val: ['A', 'B'], svar: null }, 'where the answer goes stays in the server');
+  const sida = await (await fetch(p.versioner[0].url)).text();
+  assert.match(sida, /^<h1 data-val="B">hej<\/h1>\n<script>/); assert.ok(sida.includes(`'${S}'`));
+
+  const svara = async (d, h = { Origin: S }) => { const r = await post('/api/svara', { id: p.id, fraga: fid, ...d }, h); return { kod: r.status, ...(await r.json()) }; };
+  satt({ agent: claude });
+  assert.equal((await svara({ val: 'B' }, {})).kod, 403, 'a program without a page'); assert.equal((await svara({ val: 'B' }, { Origin: I })).kod, 403, 'what is shown');
+  assert.equal((await svara({ val: 'C' })).kod, 400);
+  satt({ agent: null }); assert.match((await svara({ val: 'B' })).fel, /inte öppen längre/);
+  satt({ agent: { ...claude, agent_session: { value: 's2' } } }); assert.match((await svara({ val: 'B' })).fel, /inte öppen längre/);
+  satt({ agent: { ...claude, terminal_id: 't2' } }); assert.match((await svara({ val: 'B' })).fel, /inte öppen längre/);
+  assert.match((await svara({ val: 'B', fraga: 'en annan' })).fel, /finns inte längre/);
+  satt({ agent: claude, fel: { code: 'agent_blocked', message: 'x' } }); assert.match((await svara({ val: 'B' })).fel, /Svara där först/);
+  assert.equal(fs.existsSync(logg), false, 'nothing went'); assert.equal((await lista()).find((q) => q.id === p.id).fraga.svar, null);
+
+  satt({ agent: claude });
+  const s = await svara({ val: 'B', kommentar: ' större\ntext\u001b[A ' });
+  assert.equal(s.kod, 200); assert.equal(s.post.fraga.svar.val, 'B');
+  assert.deepEqual(JSON.parse(fs.readFileSync(logg, 'utf8')), ['agent', 'prompt', 'w1:p1', 'Mitt val i PreV på frågan "Vilken?": B. Kommentar: större text [A']);
+  const annan = (await visa({ kalla: f, fraga })).post;
+  assert.equal(annan.id, p.id); assert.equal(annan.fraga.svar, null); assert.notEqual(annan.versioner[0].url, p.versioner[0].url, 'the page is loaded anew');
+  assert.match((await svara({ val: 'B' })).fel, /finns inte längre/, 'an answer to the question before it');
+  const igen = (await visa({ kalla: f })).post;
+  assert.equal(igen.id, p.id); assert.equal(igen.fraga, undefined, 'shown again without a question');
+  assert.equal(await (await fetch(igen.versioner[0].url)).text(), '<h1 data-val="B">hej</h1>');
+  assert.equal((await svara({ val: 'B' })).kod, 400);
+});
+
+test('the helper in Windows: gets the order, gives the answer, and is let in only with the key and the right version', async () => {
+  const { version } = await (await fetch(`${S}/api/status`)).json(), h = { 'X-Nyckel': nyckel };
+  const order = async (vaxla) => (await post('/api/fonster', { vaxla })).json();
+  assert.deepEqual(await order(true), { hjalpare: false });
+  assert.equal((await post('/api/fonster', {}, { 'X-Nyckel': 'x' })).status, 403);
+  assert.equal((await fetch(`${S}/api/hjalpare?v=${version}`)).status, 403);
+  assert.equal((await fetch(`${S}/api/hjalpare?v=gammal`, { headers: h })).status, 409);
+  const av = new AbortController(), r = await fetch(`${S}/api/hjalpare?v=${version}`, { headers: h, signal: av.signal });
+  const las = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  assert.equal((await las.read()).value, '\n');
+  const svar = order(true), rad = JSON.parse((await las.read()).value);
+  assert.equal(rad.vaxla, true);
+  await post('/api/hjalpare', { id: rad.id, svar: { ok: true, minimerat: true } });
+  assert.deepEqual(await svar, { ok: true, minimerat: true });
+  // two at once: the second is not given before the first is done, and one that is under way when the helper goes is an error
+  const ett = order(true), tva = order(false), forsta = JSON.parse((await las.read()).value);
+  assert.equal(forsta.vaxla, true);
+  assert.equal((await (await post('/api/hjalpare', { slut: true }, h)).json()).ok, false, 'may not leave now');
+  await post('/api/hjalpare', { id: forsta.id, svar: { ok: true } });
+  assert.deepEqual(await ett, { ok: true }); assert.equal(JSON.parse((await las.read()).value).vaxla, false);
+  av.abort(); assert.equal((await tva).ok, false); await sov(100);
+  assert.deepEqual(await order(false), { hjalpare: false });
+});
+
 test('parts of a film can be asked for', async () => {
   const { post: p } = await visa({ kalla: skriv('f.mp4', '0123456789') });
   const g = (r) => fetch(p.versioner[0].url, { headers: { Range: r } });

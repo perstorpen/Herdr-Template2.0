@@ -11,6 +11,7 @@ UI text is Swedish, code and comments are plain English.
 |---|---|
 | `prev` | the command (node, executable, symlinked to `~/.local/bin/prev`) |
 | `app/server.mjs`, `app/lager.mjs`, `app/gemensamt.mjs` | the server, the store, and what the command shares with them |
+| `app/chatt.mjs`, `app/web/val-i-sidan.js` | choosing: the answer's way to the chat, and what makes a shown page clickable |
 | `app/fonster.mjs`, `windows/fonster.ps1`, `windows/genvag.ps1`, `windows/prev.ico` | the Windows window and the shortcut |
 | `app/web/*` | the page: `index.html`, `app.js`, `stil.css`, `ikon.svg`, `vendor/`. A new logo: `ikon.svg` and `windows/prev.ico`, and raise the number in `ikon.svg?2` in `index.html`, or Edge keeps the old one |
 | `windows/ta-bort.ps1`, `installera.sh`, `ta-bort.sh`, `skill/`, `NYTT.md` | laying out and taking away as an extra in the herdr template |
@@ -27,14 +28,17 @@ UI text is Swedish, code and comments are plain English.
 
 - `GET /api/status` → `{ app:"prev", version, klienter, innehall:"http://127.0.0.1:4891" }`; `klienter` = open windows.
 - `GET /api/lista` → `{ poster: [Post] }`, last changed first.
-- `GET /api/handelser` → server-sent events. `event: andrat`, data `{ id, skal }`, skal = `ny|version|last|borta`.
+- `GET /api/handelser` → server-sent events. `event: andrat`, data `{ id, skal }`, skal = `ny|version|last|borta|svar`.
   `event: visa`, data `{ id }`: a chat asked for this to be shown now. Comes after `andrat`.
 - `POST /api/last` `{ id }` marks as seen. `POST /api/ta-bort` `{ id }` removes from the list (never the source file).
   Every POST needs the header `X-PreV: 1`, JSON body, and an Origin that is the page's own or missing.
-- `POST /api/visa` `{ kalla|adress, titel?, namn?, space?, flik? }` also needs `X-Nyckel` (from the file `nyckel`, mode 600) → `{ post }`.
+- `POST /api/svara` `{ id, fraga, val, kommentar? }` (`fraga` = the question's id): the user's choice. Needs the page's own Origin; a missing one is refused.
+- `POST /api/visa` `{ kalla|adress, titel?, namn?, space?, flik?, fraga? }` also needs `X-Nyckel` (from the file `nyckel`, mode 600) → `{ post }`.
+- `POST /api/fonster` `{ vaxla }` and `GET|POST /api/hjalpare`, also with `X-Nyckel`: see "The helper".
 
 ```
 Post = { id, titel, typ, space, flik, skapad, andrad, olast, kalla, adress, levande,
+         fraga?: { id, text, val: [name], svar: null | { val, kommentar, tid } },
          versioner: [ { nr, tid, url, namn, storlek } ] }   // oldest first; tid = ms since 1970
 typ  = bild | sida | pdf | film | ljud | modell3d | text | adress
 ```
@@ -58,6 +62,30 @@ typ  = bild | sida | pdf | film | ljud | modell3d | text | adress
   (`LockSetForegroundWindow`) while it works, and gives the keyboard back if it is taken all the same. Windows allows both only to the
   program that had the last input, hence the empty mouse message. `AttachThreadInput` does not work for this (tried 2026-12-30).
 - Called by the command `prev`, not by the server (WSL can only start Windows programs from a living session).
+
+### The helper
+
+Starting PowerShell, compiling the C# and asking Windows for the processes takes 1.5–2 s. So the script leaves a copy of itself behind
+(`fonster.ps1 -Hjalpare`, no console, about 80 MB) that has done all that. It holds `GET /api/hjalpare?v=<version>` open and gets a line per
+order, `{ id, vaxla }`; the answer goes to `POST /api/hjalpare` `{ id, svar }`. Measured 2026-12-30: `prev --vaxla` 1.4–1.9 s → 0.2–0.3 s, a closed
+window 4.1–4.6 s → 1.3–1.6 s.
+
+- `prev` asks `POST /api/fonster` first. `{ hjalpare: false }`: nobody is there, so it runs the script, which does it and leaves a helper.
+  An answer that does not come within 25 s is an error, not a reason to try the script: a toggle done twice is undone.
+- One order at a time. One helper per page port (a mutex). It leaves when the server says 403 or 409 (another version: `fonster.ps1` counts into it), when neither server nor
+  window is there, and half an hour after the window was last there.
+
+## Choosing (`--fraga`, `--val`)
+
+`prev` reads from herdr who sits in the pane that asks (`HERDR_PANE_ID`, agent, session) and sends it with the question. The page shows the options in a
+row below; **Skicka** posts to `/api/svara`, and the server runs `herdr agent prompt <pane> "<text>"`. Before that it looks that the same
+agent, session and terminal still sit there, so another chat does not get the answer (herdr gives no session for Codex; between the look and the
+sending lie some milliseconds). Each question has its own id: the same thing shown again by another chat is another question. Saved as answered only when herdr took it.
+Several pictures become a page in `~/.cache/prev-val/` (cleared after 14 days), which is copied like any other source.
+
+An html page with a question gets `val-i-sidan.js` added at the end when it is served (the saved copy is untouched). It makes `[data-val]` clickable
+and tells PreV's page which one by `postMessage`. The shown page may be anything, so it can only point at one of the options given; the text
+and the sending are PreV's own, and a pick counts only when the focus is in that page, as after a real click.
 
 `export async function skapaGenvag()` puts "PreV" on the desktop: it runs `prev --oppna` in WSL with no black window.
 

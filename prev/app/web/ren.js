@@ -16,18 +16,21 @@ export function typAv(post, version) {
   return version === post.versioner.at(-1) ? post.typ : 'text';
 }
 
-/** [{ namn, flikar: [{ namn, poster }] }], what changed last first on every level. */
+/** [{ namn, poster }], one list per space (Codex and the chats together), what changed last first on both levels. */
 export function gruppera(poster) {
   const ut = [];
   for (const p of [...poster].sort((a, b) => b.andrad - a.andrad)) {
-    const sn = p.space || 'Övrigt', fn = p.flik || '';
+    const sn = p.space || 'Övrigt';
     let s = ut.find((x) => x.namn === sn);
-    if (!s) ut.push(s = { namn: sn, flikar: [] });
-    let f = s.flikar.find((x) => x.namn === fn);
-    if (!f) s.flikar.push(f = { namn: fn, poster: [] });
-    f.poster.push(p);
+    if (!s) ut.push(s = { namn: sn, poster: [] });
+    s.poster.push(p);
   }
   return ut;
+}
+/** Who showed it, for the row under the space's heading: the tab's name, without the space's name first in it ("Shop Building" → "Building"). */
+export function vem(p) {
+  const f = (p.flik || '').trim(), s = (p.space || '').trim();
+  return s && f.toLowerCase().startsWith(`${s.toLowerCase()} `) ? f.slice(s.length).trim() : f;
 }
 
 const tva = (n) => String(n).padStart(2, '0');

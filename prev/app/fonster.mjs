@@ -38,21 +38,24 @@ export function kontrolleraAdress(url) {
   return u.href.replace(/"/g, '%22');
 }
 
-export function fonsterArgument(url, { fonsterTitel = 'PreV', profil, edge, vaxla } = {}) {
+export function fonsterArgument(url, { fonsterTitel = 'PreV', profil, edge, vaxla, nyckelfil, version } = {}) {
   const args = ['-Url', url, '-Titel', fonsterTitel];
   if (profil) args.push('-Profil', profil);
   if (edge) args.push('-Edge', edge);
   if (vaxla) args.push('-Vaxla');
+  if (nyckelfil && version) args.push('-Nyckelfil', nyckelfil, '-Version', version);
   return args;
 }
 
 // Opens the window, or brings the open one forward, without taking the keyboard. With `vaxla` a window that is seen is minimised
 // instead: { minimerat: true }.
+// `nyckelfil` (the server's key file, a path here) and `version` leave a helper behind that does it quicker the next time.
 // `profil` (a Windows folder), `edge` and `powershell` are for tests.
 export async function oppnaFonster(url, val = {}) {
   const adress = kontrolleraAdress(url);
   if (!adress) return { ok: false, nytt: false, skarm: 'annan', fel: `Fönstret öppnar bara PreV:s egen adress, inte ${url}` };
-  return { nytt: false, skarm: 'annan', ...await skript('fonster.ps1', fonsterArgument(adress, val), val) };
+  const nyckelfil = val.nyckelfil && await windowsSokvag(val.nyckelfil).catch(() => null);
+  return { nytt: false, skarm: 'annan', ...await skript('fonster.ps1', fonsterArgument(adress, { ...val, nyckelfil }), val) };
 }
 
 // Puts "PreV" on the desktop (or in `mapp`, a Windows folder). It runs `kommando` in WSL and shows no black window.

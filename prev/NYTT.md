@@ -1,5 +1,14 @@
 # Nytt i PreV
 
+## 1.3.0 – 2026-12-30
+
+- **Välj direkt i PreV:** när en chatt visar flera förslag klickar du på det du vill ha, skriver en kommentar om du vill och trycker på Skicka. Valet kommer som ett meddelande i chatten som frågade.
+- **Snabbare fönster:** knappen PreV tar fram och minimerar fönstret på ungefär 0,2 sekunder i stället för 1,5–2. Ett stängt fönster öppnas på ungefär 1,5 sekunder i stället för 4. Första gången efter att datorn har startat tar det lika lång tid som förut.
+
+## 1.2.0 – 2026-12-30
+
+- **En lista per space:** allt som har visats från samma space ligger nu tillsammans, även det Codex visar. Under varje titel står det vem som visade det.
+
 ## 1.1.2 – 2026-12-30
 
 - **Den nya loggan** syns nu också i ett fönster som redan är öppet.

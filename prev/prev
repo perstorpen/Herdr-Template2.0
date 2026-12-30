@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Shows a file, a folder with a page, or an address in PreV, a window of its own beside herdr. See README.md.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +15,10 @@ const HJALP = `prev <fil | mapp med index.html | http-adress> [--titel "..."] [-
   Samma fil igen blir en ny version, och ändringar i filen syns av sig själva.
   --namn  samma ruta även när filen heter olika från gång till gång
   --tyst  lägg i listan utan att öppna fönstret
+prev <det som visas> --fraga "Vilken vill du ha?" --val "1. Blå" --val "2. Röd"
+  Ställer en fråga under det som visas. Svaret kommer som ett meddelande i den här chatten.
+  Flera bilder på en gång går också: prev a.png b.png --fraga "..." (utan --val heter de som filerna)
+  I en egen sida går det att klicka på det som har data-val="1. Blå"
 prev --oppna     öppna fönstret     prev --lista    det som ligger i PreV
 prev --vaxla     minimera fönstret om det syns, annars ta fram det
 prev --stoppa    stoppa servern     prev --genvag   lägg genvägen PreV på skrivbordet`;
@@ -65,6 +71,34 @@ async function serverIgang() {
   dod(`PreV:s server startade inte. Se: journalctl --user -u 'prev-${PORT}-*' -n 20`);
 }
 
+// The question and who asked it, for the way back.
+async function fragan(text, val) {
+  const { HERDR_PANE_ID: ruta, HERDR_SOCKET_PATH: socket, HERDR_BIN_PATH: herdr } = process.env;
+  if (!ruta) dod('--fraga fungerar bara i en chatt i herdr: svaret skickas dit.');
+  const { iRutan } = await import(path.join(HAR, 'app/chatt.mjs'));
+  const nu = await iRutan({ ruta, socket, herdr });
+  if (!nu) dod('herdr hittar ingen chatt i den här rutan, så svaret har ingenstans att ta vägen.');
+  return { text, val, chatt: { ruta, socket, herdr, ...nu } };
+}
+
+const html = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+// Several pictures to choose between: a page of them, made anew in the same place each time so that it stays one thing in PreV.
+function sidaMed(filer, namn, titel) {
+  const hela = filer.map((f) => { try { return fs.realpathSync(f); } catch { return dod(`Finns inte: ${f}`); } });
+  for (const f of hela) if (!/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(f)) dod(`Flera på en gång måste vara bilder, inte ${path.basename(f)}. Gör en egen sida med data-val i stället.`);
+  const alla = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'prev-val');
+  fs.mkdirSync(alla, { recursive: true, mode: 0o700 });
+  for (const n of fs.readdirSync(alla)) { const d = path.join(alla, n); if (/^[0-9a-f]{16}$/.test(n) && Date.now() - fs.statSync(d).mtimeMs > 14 * 864e5) fs.rmSync(d, { recursive: true }); } // PreV has its own copy
+  const mapp = path.join(alla, crypto.createHash('sha256').update(hela.join('\n')).digest('hex').slice(0, 16));
+  fs.mkdirSync(mapp, { recursive: true, mode: 0o700 });
+  const bilder = hela.map((f, i) => { const n = `${i + 1}${path.extname(f).toLowerCase()}`; fs.copyFileSync(f, path.join(mapp, n)); return n; });
+  fs.writeFileSync(path.join(mapp, 'index.html'), `<!doctype html><html lang="sv"><meta charset="utf-8"><title>${html(titel)}</title><style>
+:root{color-scheme:light dark}*{box-sizing:border-box}body{margin:0;padding:24px;background:light-dark(#f8fafd,#0a101d);color:light-dark(#14203a,#e6ecf7);font:16px/1.4 "Segoe UI",system-ui,sans-serif}
+main{display:grid;gap:26px;grid-template-columns:repeat(auto-fit,minmax(min(${hela.length > 4 ? 280 : 380}px,100%),1fr))}figure{margin:0}img{display:block;width:100%;max-height:72vh;object-fit:contain;border-radius:6px 6px 0 0;background:light-dark(#e4e9f1,#121a2b)}figcaption{padding:9px 12px;font-weight:650;background:light-dark(#dde5f2,#16213a);border-radius:0 0 6px 6px}
+</style><main>${bilder.map((b, i) => `<figure data-val="${html(namn[i])}"><img src="${b}" alt=""><figcaption>${html(namn[i])}</figcaption></figure>`).join('')}</main></html>`);
+  return mapp;
+}
+
 function vem() {
   const fraga = (...a) => { try { return JSON.parse(execFileSync(process.env.HERDR_BIN_PATH || 'herdr', a, { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] })).result; } catch { return null; } };
   const { HERDR_TAB_ID: t, HERDR_WORKSPACE_ID: w } = process.env;
@@ -72,19 +106,23 @@ function vem() {
 }
 
 async function fonster(val) {
-  const { oppnaFonster } = await import(path.join(HAR, 'app/fonster.mjs'));
-  const r = await oppnaFonster(`${URL_}/`, val);
+  // The helper in Windows does it at once. Without one the script does it and leaves a helper for the next time.
+  let r = await post('/api/fonster', { vaxla: !!val?.vaxla }).catch((e) => ({ ok: false, fel: e.message }));
+  if (r.hjalpare === false) {
+    const { oppnaFonster } = await import(path.join(HAR, 'app/fonster.mjs'));
+    r = await oppnaFonster(`${URL_}/`, { ...val, nyckelfil: path.join(DATA, 'nyckel'), version: kodVersion() });
+  }
   return r.ok ? { ok: true, pid: r.pid, text: r.minimerat ? 'fönstret är minimerat' : r.skarm === 'laptop' ? 'fönstret är på laptopskärmen' : 'fönstret är öppet' }
     : { ok: false, text: `fönstret gick inte att öppna: ${r.fel}` };
 }
 
-const TA_VARDE = new Set(['--titel', '--namn']);
+const TA_VARDE = new Set(['--titel', '--namn', '--fraga', '--val']);
 const KAN = new Set([...TA_VARDE, '--tyst', '--oppna', '--vaxla', '--vanta', '--lista', '--stoppa', '--genvag', '--ta-bort-genvag', '--hjalp', '--help', '-h']);
-const val = {}, mal = [];
+const val = {}, mal = [], alternativ = [];
 for (let a = process.argv.slice(2), i = 0; i < a.length; i++) {
   if (!a[i].startsWith('-')) mal.push(a[i]);
   else if (!KAN.has(a[i])) dod(`Okänt val: ${a[i]}\n${HJALP}`);
-  else if (TA_VARDE.has(a[i])) { if (a[i + 1] === undefined) dod(`${a[i]} saknar värde`); val[a[i].slice(2)] = a[++i]; }
+  else if (TA_VARDE.has(a[i])) { if (a[i + 1] === undefined) dod(`${a[i]} saknar värde`); if (a[i] === '--val') alternativ.push(a[++i]); else val[a[i].slice(2)] = a[++i]; }
   else val[a[i].replace(/^-+/, '')] = true;
 }
 
@@ -136,15 +174,25 @@ if (val.stoppa) {
     borta = 0;
   }
 } else {
+  if (alternativ.length && val.fraga === undefined) dod('--val hör ihop med --fraga "..."');
+  let fraga;
+  if (val.fraga !== undefined && mal.length) {
+    if (mal.length > 1 && alternativ.length && alternativ.length !== mal.length) dod(`${mal.length} bilder men ${alternativ.length} alternativ: ge ett --val för varje bild, i samma ordning.`);
+    if (mal.length > 1 && !alternativ.length) alternativ.push(...mal.map((f) => path.basename(f, path.extname(f))));
+    if (alternativ.length < 2 || alternativ.length > 12 || new Set(alternativ).size !== alternativ.length) dod('En fråga behöver 2–12 alternativ med olika namn: --val "1. Blå" --val "2. Röd"');
+    fraga = await fragan(val.fraga, alternativ);
+    if (mal.length > 1) mal.splice(0, mal.length, sidaMed(mal, alternativ, val.titel ??= val.fraga));
+  }
   if (mal.length !== 1) dod(mal.length ? `Visa en sak i taget.\n${HJALP}` : HJALP);
   const adress = /^https?:\/\//i.test(mal[0]);
   await serverIgang();
   let r;
   try {
-    r = await post('/api/visa', { ...(adress ? { adress: mal[0] } : { kalla: path.resolve(mal[0]) }), titel: val.titel, namn: val.namn, ...vem() });
+    r = await post('/api/visa', { ...(adress ? { adress: mal[0] } : { kalla: path.resolve(mal[0]) }), titel: val.titel, namn: val.namn, fraga, ...vem() });
   } catch (e) { dod(e.message); }
   const f = val.tyst ? { ok: true, text: 'fönstret öppnades inte (--tyst)' } : await fonster();
   const nr = r.post.versioner.at(-1).nr;
   console.log(`Ligger i PreV: "${r.post.titel}" (${r.post.typ}${adress ? '' : `, version ${nr}${r.nyVersion ? '' : ', oförändrad'}`}); ${f.text}`);
+  if (fraga) console.log('Frågan är ställd. Svaret kommer som ett meddelande i den här chatten; vänta inte på det i ett kommando.');
   if (!f.ok) process.exit(1);
 }

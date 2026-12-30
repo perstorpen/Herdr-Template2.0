@@ -1,15 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gruppera, kortTid, versionsTid, storlekText, typAv, mdTrad, sakerLank, zooma, passa } from '../app/web/ren.js';
+import { gruppera, vem, kortTid, versionsTid, storlekText, typAv, mdTrad, sakerLank, zooma, passa } from '../app/web/ren.js';
 
 const post = (id, space, flik, andrad) => ({ id, space, flik, andrad });
 
-test('groups by space and chat, what changed last first', () => {
-  const g = gruppera([post(1, 'Hemma', 'Questions', 10), post(2, 'Jobbet', 'Planering', 30), post(3, 'Hemma', 'Building', 20), post(4, 'Hemma', 'Questions', 40), post(5, '', '', 5)]);
-  assert.deepEqual(g.map((s) => [s.namn, s.flikar.map((f) => [f.namn, f.poster.map((p) => p.id)])]), [
-    ['Hemma', [['Questions', [4, 1]], ['Building', [3]]]], ['Jobbet', [['Planering', [2]]]], ['Övrigt', [['', [5]]]],
+test('one list per space, Codex among the chats, what changed last first', () => {
+  const g = gruppera([post(1, 'Hemma', 'Questions', 10), post(2, 'Jobbet', 'Planering', 30), post(3, 'Hemma', 'Codex', 20), post(4, 'Hemma', 'Questions', 40), post(5, '', '', 5)]);
+  assert.deepEqual(g.map((s) => [s.namn, s.poster.map((p) => p.id)]), [
+    ['Hemma', [4, 3, 1]], ['Jobbet', [2]], ['Övrigt', [5]],
   ]);
   assert.deepEqual(gruppera([]), []);
+});
+
+test('who showed it: the tab, without the name of the space first', () => {
+  const v = (space, flik) => vem({ space, flik });
+  assert.equal(v('Hemma', 'Hemma Building'), 'Building'); assert.equal(v('Hemma', 'Codex'), 'Codex');
+  assert.equal(v('Hemma', 'Hemma'), 'Hemma'); assert.equal(v('Hem', 'Hemma Building'), 'Hemma Building');
+  assert.equal(v('', 'Codex'), 'Codex'); assert.equal(v(undefined, undefined), '');
 });
 
 test('times in the list and for versions', () => {

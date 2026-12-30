@@ -1,6 +1,6 @@
 // The page: the list, what is shown, versions, and contact with the server. See docs/teknik.md for the API.
 import { el, ikon, ikonknapp, knapp } from './dom.js';
-import { TYPNAMN, gruppera, kortTid, storlekText, typAv, versionsTid } from './ren.js';
+import { TYPNAMN, gruppera, klocka, kortTid, storlekText, typAv, vem, versionsTid } from './ren.js';
 import { jamforelse, visare } from './visare.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +18,7 @@ const borttagna = new Map(); // id -> timer, removed here but not yet on the ser
 
 const post = (id = vald) => poster.find((p) => p.id === id);
 const versionen = (p, n = nr) => p.versioner.find((v) => v.nr === n) || p.versioner.at(-1);
-const synliga = () => gruppera(poster).flatMap((s) => s.flikar.flatMap((f) => f.poster)).filter((p) => !borttagna.has(p.id));
+const synliga = () => gruppera(poster).flatMap((s) => s.poster).filter((p) => !borttagna.has(p.id));
 
 const skicka = (vag, data) => fetch(vag, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PreV': '1' }, body: JSON.stringify(data) });
 
@@ -29,12 +29,11 @@ function ritaLista() {
     if (borttagna.has(p.id)) return el('li', { 'data-id': p.id, class: 'borttagen' }, el('span', {}, 'Borttagen ur listan'), knapp('Ångra', () => angra(p.id)));
     return el('li', { 'data-id': p.id, class: p.olast ? 'olast' : null },
       el('button', { type: 'button', class: 'val', 'aria-current': p.id === vald ? 'true' : null, title: `${p.titel}\n${TYPNAMN[p.typ]}${p.kalla ? ` · ${p.kalla}` : ''}`, onclick: () => valj(p.id) },
-        ikon(p.typ), el('span', { class: 'titel' }, p.titel), p.olast && el('span', { class: 'osynlig' }, 'Ny.'),
+        ikon(p.typ), el('span', { class: 'namn' }, el('span', { class: 'titel' }, p.titel), el('span', { class: 'vem' }, vem(p), p.fraga && !p.fraga.svar && el('span', { class: 'vantar' }, `${vem(p) ? ' · ' : ''}väntar på ditt val`))), p.olast && el('span', { class: 'osynlig' }, 'Ny.'),
         el('span', { class: 'osynlig' }, TYPNAMN[p.typ]), el('time', { 'data-tid': p.andrad }, kortTid(p.andrad, nu))),
       ikonknapp('bort', `Ta bort ${p.titel} ur listan`, () => taBort(p.id), { class: 'ikonknapp bort' }));
   };
-  $('rader').replaceChildren(...gruppera(poster).map((s) => el('section', {}, el('h2', {}, s.namn),
-    s.flikar.map((f) => [f.namn && el('h3', {}, f.namn), el('ul', {}, f.poster.map(rad))]).flat())));
+  $('rader').replaceChildren(...gruppera(poster).map((s) => el('section', {}, el('h2', {}, s.namn), el('ul', {}, s.poster.map(rad)))));
   $('rader').scrollTop = rulle;
   if (fokus) $('rader').querySelector(`[data-id="${CSS.escape(fokus)}"] button`)?.focus({ preventScroll: true });
   const olasta = poster.filter((p) => p.olast && !borttagna.has(p.id) && p.id !== vald).length;
@@ -87,6 +86,74 @@ function byttVy(nyckel, skapa) {
   $('verktyg').replaceChildren(...(vy?.verktyg || []));
 }
 
+// ---- A question from the chat: choose, say more if you like, send ----
+const utkast = new Map(); // question id -> { val, kommentar, andra, skickar, fel }
+let fragaNyckel = '';
+const utkastFor = (p) => { const { id } = p.fraga; if (!utkast.has(id)) utkast.set(id, { val: null, kommentar: '' }); return utkast.get(id); };
+const visaValdISidan = (p) => { for (const r of $('scen').querySelectorAll('iframe')) r.contentWindow?.postMessage({ prevVald: utkastFor(p).val ?? p.fraga.svar?.val ?? null }, new URL(p.versioner.at(-1).url).origin); };
+
+function ritaFraga(p) {
+  const ruta = $('fraga'), f = p?.fraga;
+  ruta.hidden = !f;
+  if (!f) { fragaNyckel = ''; return ruta.replaceChildren(); }
+  const u = utkastFor(p), svarat = f.svar && !u.andra;
+  const nyckel = JSON.stringify([p.id, f, svarat]);
+  if (nyckel !== fragaNyckel) { // built anew only when the question is another: what is being typed stays
+    fragaNyckel = nyckel;
+    if (svarat) {
+      ruta.replaceChildren(el('p', { class: 'fragetext' }, f.text),
+        el('div', { class: 'svarat' }, el('span', {}, 'Du valde ', el('b', {}, f.svar.val), f.svar.kommentar ? ` – ${f.svar.kommentar}` : '', el('span', { class: 'tyst' }, ` · skickat till ${vem(p) || 'chatten'} ${klocka(f.svar.tid)}`)),
+          knapp('Ändra', () => { Object.assign(u, { andra: true, val: f.svar.val, kommentar: f.svar.kommentar || '' }); rita(); })));
+    } else {
+      const falt = el('input', { type: 'text', maxlength: 2000, placeholder: 'Kommentar, om du vill', 'aria-label': 'Kommentar till valet', autocomplete: 'off' });
+      falt.value = u.kommentar;
+      falt.oninput = () => { u.kommentar = falt.value; };
+      ruta.replaceChildren(el('p', { class: 'fragetext' }, f.text),
+        el('div', { class: 'alternativ', role: 'group', 'aria-label': f.text }, f.val.map((v) => el('button', { type: 'button', 'data-alt': v, onclick: () => valjSvar(p.id, v) }, v))),
+        el('div', { class: 'skicka' }, falt, el('button', { type: 'submit', class: 'huvud' }, 'Skicka')),
+        el('p', { class: 'fragefel', role: 'alert' }));
+    }
+  }
+  if (!svarat) {
+    for (const b of ruta.querySelectorAll('[data-alt]')) { b.setAttribute('aria-pressed', String(b.dataset.alt === u.val)); b.disabled = !!u.skickar; }
+    const s = ruta.querySelector('.huvud');
+    s.disabled = !u.val || !!u.skickar;
+    s.textContent = u.skickar ? 'Skickar …' : 'Skicka';
+    if (ruta.querySelector('.fragefel').textContent !== (u.fel || '')) ruta.querySelector('.fragefel').textContent = u.fel || '';
+  }
+  visaValdISidan(p);
+}
+function valjSvar(id, val) {
+  const p = post(id);
+  if (!p?.fraga?.val.includes(val)) return;
+  const u = utkastFor(p);
+  if (u.skickar) return;
+  Object.assign(u, { val, fel: null, andra: !!p.fraga.svar });
+  rita();
+}
+async function skickaSvar() {
+  const p = post(), u = p?.fraga && utkastFor(p);
+  if (!u?.val || u.skickar) return;
+  Object.assign(u, { skickar: true, fel: null });
+  rita();
+  try {
+    const r = await skicka('/api/svara', { id: p.id, fraga: p.fraga.id, val: u.val, kommentar: u.kommentar });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.fel);
+    poster = poster.map((q) => (q.id === p.id ? d.post : q));
+    utkast.delete(p.fraga.id);
+  } catch (e) { Object.assign(u, { skickar: false, fel: e instanceof TypeError ? 'Ingen kontakt med PreV just nu. Försök igen.' : e.message }); }
+  rita();
+}
+$('fraga').onsubmit = (e) => { e.preventDefault(); skickaSvar(); };
+// From the page that is shown (val-i-sidan.js). It can only point at one of the options; nothing is sent until the user does it here.
+window.addEventListener('message', (e) => {
+  const p = post(), ram = [...$('scen').querySelectorAll('iframe')].find((r) => r.contentWindow === e.source);
+  if (!p?.fraga || !e.data || !ram || e.origin !== new URL(p.versioner.at(-1).url).origin) return;
+  if (e.data.prevRedo) visaValdISidan(p); // A real click in the page moves the focus there. So the page cannot change the choice by itself while the user writes or is about to send.
+  else if (typeof e.data.prevVal === 'string' && document.activeElement === ram && navigator.userActivation?.isActive !== false) valjSvar(p.id, e.data.prevVal);
+});
+
 let atergeFokus = null; // set when a version control was in use, called when everything is in the page again
 function ritaVersioner(p) {
   const ruta = $('versioner'), vv = p?.versioner || [];
@@ -135,6 +202,7 @@ function rita() {
   if (jamfor && p.versioner.length < 2) jamfor = null;
   ritaLista();
   ritaVersioner(p);
+  ritaFraga(p);
   document.title = p ? `PreV – ${p.titel}` : 'PreV';
   $('rubrik').querySelector('h1').textContent = p ? p.titel : 'PreV';
   if (!p) {
@@ -142,7 +210,7 @@ function rita() {
     if (vyNyckel !== 'tom') byttVy('tom', (s) => { s.append(el('div', { class: 'tom' }, ikon('bild'), el('p', {}, 'Här visas bilder, sidor och annat som chattarna i herdr gör, så snart de har något att visa.'))); return { stang() {} }; });
     return;
   }
-  const v = versionen(p), typ = typAv(p, v), fran = [p.space, p.flik].filter(Boolean).join(' / ');
+  const v = versionen(p), typ = typAv(p, v), fran = [p.space, vem(p)].filter(Boolean).join(' / ');
   $('rubrik').querySelector('p').textContent = [fran, TYPNAMN[typ], p.adress || (v.storlek ? storlekText(v.storlek) : null)].filter(Boolean).join(' · ');
   $('rubrik').title = p.kalla || p.adress || '';
   if (jamfor) {

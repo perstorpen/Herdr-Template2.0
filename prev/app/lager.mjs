@@ -204,12 +204,13 @@ export class Lager {
   }
 
   ut(p) {
-    const { nyckel, nasta, visad, ...rest } = p;
+    const { nyckel, nasta, visad, fraga, ...rest } = p;
     return {
       ...rest,
+      ...(fraga ? { fraga: { id: fraga.id, text: fraga.text, val: fraga.val, svar: fraga.svar || null } } : {}),
       levande: this.levande(p),
       versioner: p.versioner.map(({ hash, ...v }) => ({
-        ...v, url: p.adress || `${this.innehall}/i/${p.id}/${v.nr}/${v.namn.split('/').map(encodeURIComponent).join('/')}`,
+        ...v, url: p.adress || `${this.innehall}/i/${p.id}/${v.nr}/${v.namn.split('/').map(encodeURIComponent).join('/')}${fraga && p.typ === 'sida' ? `?fraga=${fraga.id}` : ''}`, // another address: the page is served another way
       })),
     };
   }
@@ -218,7 +219,7 @@ export class Lager {
 
   visa(onskan) { return this.iTur(() => this.#visa(onskan)); }
 
-  async #visa({ kalla, adress, titel, namn, space = '', flik = '' }) {
+  async #visa({ kalla, adress, titel, namn, space = '', flik = '', fraga = null }) {
     const nu = Date.now();
     let las = null;
     if (adress) {
@@ -238,12 +239,13 @@ export class Lager {
       p = { id: crypto.randomBytes(9).toString('base64url'), nyckel, skapad: nu, nasta: 1, versioner: [] };
       await fsp.mkdir(path.join(this.dir, p.id), { recursive: true, mode: 0o700 });
     }
-    const fore = { ...p, versioner: [...p.versioner] };
+    const fore = { fraga: undefined, ...p, versioner: [...p.versioner] };
     const typ = adress ? 'adress' : las.typ;
     Object.assign(p, {
       titel: titel || (ny || p.kalla !== (kalla || null) || p.adress !== (adress || null) ? null : p.titel)
         || namn || (adress ? adress.replace(/^https?:\/\//, '').replace(/\/$/, '') : path.basename(kalla)),
       typ, space, flik, kalla: kalla || null, adress: adress || null, visad: nu, andrad: nu, olast: true,
+      fraga: fraga ? { ...fraga, id: crypto.randomUUID(), svar: null } : undefined, // shown again without a question: the old one is no longer asked
     });
     let nyVersion = false;
     try {
@@ -346,6 +348,21 @@ export class Lager {
     });
   }
 
+  /** The user's answer to one question (`fragaId`: the same thing may have been shown again with another). `skicka(fraga, val, kommentar)` takes it to the chat; only what came there is saved as answered. */
+  svara(id, fragaId, val, kommentar, skicka) {
+    return this.iTur(async () => {
+      const p = this.poster.get(id);
+      if (!p?.fraga || p.fraga.id !== fragaId) throw new VisaFel('Frågan finns inte längre');
+      if (!p.fraga.val.includes(val)) throw new VisaFel('Alternativet finns inte');
+      await skicka(p.fraga, val, kommentar);
+      const fore = { ...p };
+      p.fraga = { ...p.fraga, svar: { val, kommentar, tid: Date.now() } };
+      p.olast = false;
+      try { await this.#spara(p, fore); } finally { this.vidAndring('andrat', { id, skal: 'svar' }); }
+      return this.ut(p);
+    });
+  }
+
   /** Looks once at every watched source. A change is taken in when the source has been still for one look. */
   async titta() {
     for (const p of [...this.poster.values()]) {
@@ -381,7 +398,7 @@ export class Lager {
     try {
       let s = await fsp.stat(f);
       if (s.isDirectory()) { f = path.join(f, 'index.html'); s = await fsp.stat(f); }
-      return s.isFile() ? { fil: f, size: s.size } : null;
+      return s.isFile() ? { fil: f, size: s.size, fraga: !!p.fraga } : null;
     } catch { return null; }
   }
 }

@@ -1,6 +1,8 @@
 ﻿# Opens the PreV window on the laptop's own screen, or finds the one that is open. Never takes the keyboard.
 # Called by app/fonster.mjs. Prints one line of JSON: { ok, nytt, skarm, fel, ... }.
 #   -Vaxla                minimises the window when it is seen, else brings it forward or opens it (then also: minimerat)
+#   -Hjalpare             stays while the window is there and half an hour after, and does the same at once when the server says so (docs/teknik.md, "The helper")
+#   -Nyckelfil, -Version  the server's key file and version: with them the script leaves a helper behind
 #   -Prov valj -Data <file>   only chooses a screen from sample data (dev/fonster.test.mjs)
 #   -Prov skarmar             only lists the screens
 param(
@@ -9,6 +11,9 @@ param(
   [string]$Profil = '',
   [string]$Edge = '',
   [switch]$Vaxla,
+  [switch]$Hjalpare,
+  [string]$Nyckelfil = '',
+  [string]$Version = '',
   [string]$Prov = '',
   [string]$Data = ''
 )
@@ -133,10 +138,10 @@ public static class V {
   }
 
   // Starts a program minimised and inactive, so that it shows first when it lies in the right place.
-  public static int Starta(string exe, string args) {
+  public static int Starta(string exe, string args, bool utanKonsol) {
     var si = new STARTUPINFO(); si.cb = Marshal.SizeOf(si); si.flags = 1; si.show = 7;
     PROCESS_INFORMATION pi;
-    if (!CreateProcess(exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref si, out pi))
+    if (!CreateProcess(exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, utanKonsol ? 0x08000000u : 0u, IntPtr.Zero, null, ref si, out pi))
       throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
     CloseHandle(pi.p); CloseHandle(pi.t);
     return pi.pid;
@@ -226,16 +231,18 @@ public static class V {
 }
 '@
 
+function Las-Kopplingar {
+  try {
+    @(Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorConnectionParams |
+      ForEach-Object { @{ namn = $_.InstanceName; teknik = [int64]$_.VideoOutputTechnology; aktiv = [bool]$_.Active } })
+  } catch { }   # some PCs refuse the question: then the main screen
+}
 $skarmar = [V]::Skarmar()
-$kopplingar = @()
-try {
-  $kopplingar = @(Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorConnectionParams |
-    ForEach-Object { @{ namn = $_.InstanceName; teknik = [int64]$_.VideoOutputTechnology; aktiv = [bool]$_.Active } })
-} catch { }   # some PCs refuse the question: then the main screen
-$val = Valj-Skarm $skarmar $kopplingar
-if (-not $val) { Svara @{ ok = $false; nytt = $false; skarm = 'annan'; fel = 'Windows har ingen skärm igång.' } }
+if (-not $skarmar.Count) { Svara @{ ok = $false; nytt = $false; skarm = 'annan'; fel = 'Windows har ingen skärm igång.' } }
 
 if ($Prov -eq 'skarmar') {
+  $kopplingar = @(Las-Kopplingar)
+  $val = Valj-Skarm $skarmar $kopplingar
   Svara @{ vald = $val; skarmar = @($skarmar | ForEach-Object { @{ namn = $_.namn; id = $_.id; primar = $_.primar; plats = @($_.x, $_.y, $_.b, $_.h) } }); kopplingar = $kopplingar }
 }
 
@@ -262,6 +269,131 @@ function Hitta-Fonster($ids) {
   return $r
 }
 
+# Starts Edge with a window of ours in the right place. Fills in $ids and $tagen. Nothing back when no window came.
+$EdgeKomInte = @{ ok = $false; nytt = $false; skarm = 'annan'; fel = 'Edge startade, men inget fönster kom inom 20 sekunder.' }
+function Oppna-Ny($skarmar, $val, $fore) {
+  if (-not (Test-Path -LiteralPath $Profil)) {
+    # Its own mark, so that ta-bort.ps1 never removes a folder that something else has made.
+    [void](New-Item -ItemType Directory -Force -Path $Profil)
+    [IO.File]::WriteAllText((Join-Path $Profil 'prev-profil.txt'), 'PreV')
+    # a new profile: no welcome page, no sign-in with the Windows account, no sidebar
+    [void](New-Item -ItemType Directory -Force -Path (Join-Path $Profil 'Default'))
+    $pref = '{"browser":{"has_seen_welcome_page":true,"show_hub_apps_tower":false},"signin":{"allowed":false,"allowed_on_next_startup":false},"fre":{"has_user_seen_fre":true},"credentials_enable_service":false}'
+    [IO.File]::WriteAllText((Join-Path $Profil 'Default\Preferences'), $pref)
+  }
+  $argument = "--app=`"$Url`" --user-data-dir=`"$Profil`" --no-first-run --no-default-browser-check --disable-sync " +
+    '--disable-background-mode --hide-crash-restore-bubble --disable-features=msImplicitSignin,msEdgeSidebarV2,Translate'
+  $nyPid = [V]::Starta($Edge, $argument, $false)
+  $script:ids = @($script:ids + $nyPid | Select-Object -Unique)
+  $f = $null
+  $slut = [DateTime]::Now.AddSeconds(20)
+  while (-not $f -and [DateTime]::Now -lt $slut) {
+    $script:tagen += [V]::Vakta($fore, [int[]]$script:ids, 60)
+    $f = Hitta-Fonster $script:ids
+  }
+  if (-not $f) { return $null }
+  $mal = @($skarmar | Where-Object { $_.namn -eq $val.namn })[0]
+  [V]::Nytt($f.h, $mal)
+  $f
+}
+# What the caller gets to know about a window that is there.
+function Beskriv($f, $ids, $skarmar, $val) {
+  @{ ok = $true; nytt = $false; skarm = $(if ($val.laptop -and [V]::SkarmFor($f.h, $skarmar) -eq $val.namn) { 'laptop' } else { 'annan' })
+    pid = $ids[0]; hwnd = $f.h.ToInt64(); plats = [V]::Plats($f.h); varMinimerat = $f.min }
+}
+
+# The helper: a script that stays. Starting PowerShell, compiling the code above and asking for the processes takes more than a second, and that is
+# done here once. It holds a request to the server open and gets one line per order: {"id":1,"vaxla":true}. An empty line is a sign of life.
+if ($Hjalpare) {
+  $port = ([Uri]$Url).Port
+  $ensam = New-Object System.Threading.Mutex $false, "Local\PreV-hjalpare-$port"
+  try { if (-not $ensam.WaitOne(15000)) { exit 0 } } catch [System.Threading.AbandonedMutexException] { }
+  $las = New-Object System.Threading.Mutex $false, 'Local\PreV-fonster'
+  [Net.ServicePointManager]::Expect100Continue = $false
+  $nyckel = [IO.File]::ReadAllText($Nyckelfil).Trim()
+  function Fraga($vag, $ms) {
+    $r = [Net.WebRequest]::Create("$($Url.TrimEnd('/'))$vag")
+    $r.Proxy = $null; $r.Timeout = 5000; $r.ReadWriteTimeout = $ms
+    $r.Headers['X-Nyckel'] = $nyckel; $r.Headers['X-PreV'] = '1'
+    $r
+  }
+  function Skicka($o) {
+    $r = Fraga '/api/hjalpare' 5000
+    $r.Method = 'POST'; $r.ContentType = 'application/json'
+    $b = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $o -Compress -Depth 5))
+    $s = $r.GetRequestStream(); $s.Write($b, 0, $b.Length); $s.Close()
+    $svar = $r.GetResponse()
+    try { ConvertFrom-Json (New-Object IO.StreamReader $svar.GetResponseStream()).ReadToEnd() } finally { $svar.Close() }
+  }
+  function Skicka-Svar($id, $o) { [void](Skicka @{ id = $id; svar = $o }) }
+  $kopplingar = @(Las-Kopplingar)
+  $ids = @(Hitta-Processer)
+  $tagen = 0
+  $sist = [DateTime]::Now   # when the window was last there
+  # Looks for the process anew only when the window is not among the ones known: that question is the slow one.
+  function Mitt-Fonster {
+    $f = Hitta-Fonster $script:ids
+    if (-not $f) { $script:ids = @(Hitta-Processer); $f = Hitta-Fonster $script:ids }
+    if ($f) { $script:sist = [DateTime]::Now }
+    $f
+  }
+  # Asked every few seconds, so without the slow question. A process that has no window any more is forgotten: Windows may give its number to another.
+  function Behovs {
+    if (Hitta-Fonster $script:ids) { $script:sist = [DateTime]::Now } else { $script:ids = @() }
+    ([DateTime]::Now - $script:sist).TotalMinutes -lt 30
+  }
+  $f = Mitt-Fonster
+  if ($f) { [void][V]::Syns($f.h) }   # the first call of everything is slow
+  while (Behovs) {
+    try {
+      $lasare = New-Object IO.StreamReader (Fraga "/api/hjalpare?v=$Version" 15000).GetResponse().GetResponseStream()
+      while ($null -ne ($rad = $lasare.ReadLine())) {
+        if (-not $rad) { if (-not (Behovs) -and (Skicka @{ slut = $true }).ok) { exit 0 }; continue }   # an order may be on its way: the server decides
+        $order = ConvertFrom-Json $rad
+        $fick = $true
+        try { $fick = $las.WaitOne(3000) } catch [System.Threading.AbandonedMutexException] { }
+        if (-not $fick) { Skicka-Svar $order.id @{ ok = $false; fel = 'En annan chatt håller på att öppna fönstret.' }; continue }
+        try {
+          $f = Mitt-Fonster
+          $fore = [V]::Forgrund()
+          [V]::Las($true)
+          if (-not $f) {
+            $skarmar = [V]::Skarmar(); $kopplingar = @(Las-Kopplingar)
+            $val = Valj-Skarm $skarmar $kopplingar
+            $f = Oppna-Ny $skarmar $val $fore
+            if (-not $f) { Skicka-Svar $order.id $EdgeKomInte; continue }
+            $o = Beskriv $f $ids $skarmar $val; $o.nytt = $true
+            Skicka-Svar $order.id $o
+            [void][V]::Vakta($fore, [int[]]$ids, 1200)
+          } elseif ($order.vaxla -and [V]::Syns($f.h)) {
+            [V]::Minimera($f.h)
+            Skicka-Svar $order.id @{ ok = $true; nytt = $false; minimerat = $true; skarm = 'annan'; pid = $ids[0]; hwnd = $f.h.ToInt64() }
+          } else {
+            $skarmar = [V]::Skarmar()
+            [V]::Befintligt($f.h, $skarmar, $fore, [bool]$order.vaxla)
+            Skicka-Svar $order.id (Beskriv $f $ids $skarmar (Valj-Skarm $skarmar $kopplingar))
+            [void][V]::Vakta($fore, [int[]]$ids, 300)
+          }
+        } finally { [V]::Las($false); $las.ReleaseMutex() }
+      }
+    } catch {
+      $e = $_.Exception
+      while ($e -and $e -isnot [Net.WebException]) { $e = $e.InnerException }
+      if ($e.Response -and [int]$e.Response.StatusCode -in 403, 409) { exit 0 }   # a newer PreV, or another helper: this one is not wanted
+      if (-not $e.Response -and -not (Hitta-Fonster $ids)) { exit 0 }   # neither server nor window: PreV is off
+    } finally { if ($lasare) { $lasare.Dispose(); $lasare = $null } }
+    Start-Sleep -Milliseconds 1000
+  }
+  exit 0
+}
+function Lamna-Hjalpare {
+  if (-not $Nyckelfil -or -not $Version) { return }
+  try {
+    $a = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Hjalpare -Url `"$Url`" -Titel `"$Titel`" -Profil `"$Profil`" -Edge `"$Edge`" -Nyckelfil `"$Nyckelfil`" -Version $Version"
+    [void][V]::Starta((Join-Path $PSHOME 'powershell.exe'), $a, $true)
+  } catch { }   # without it everything works, only slower
+}
+
 # One at a time: two chats that show something at the same moment must not get a window each.
 $las = New-Object System.Threading.Mutex $false, 'Local\PreV-fonster'
 $fick = $true
@@ -276,39 +408,22 @@ if ($Vaxla -and $f -and [V]::Syns($f.h)) {
   [V]::Minimera($f.h)
   [V]::Las($false)
   $las.ReleaseMutex()
+  Lamna-Hjalpare
   Svara @{ ok = $true; nytt = $false; minimerat = $true; skarm = 'annan'; pid = $ids[0]; hwnd = $f.h.ToInt64() }
 }
+$val = Valj-Skarm $skarmar @(Las-Kopplingar)
 $nytt = -not $f
 $tagen = 0
 if ($nytt) {
-  if (-not (Test-Path -LiteralPath $Profil)) {
-    # Its own mark, so that ta-bort.ps1 never removes a folder that something else has made.
-    [void](New-Item -ItemType Directory -Force -Path $Profil)
-    [IO.File]::WriteAllText((Join-Path $Profil 'prev-profil.txt'), 'PreV')
-    # a new profile: no welcome page, no sign-in with the Windows account, no sidebar
-    [void](New-Item -ItemType Directory -Force -Path (Join-Path $Profil 'Default'))
-    $pref = '{"browser":{"has_seen_welcome_page":true,"show_hub_apps_tower":false},"signin":{"allowed":false,"allowed_on_next_startup":false},"fre":{"has_user_seen_fre":true},"credentials_enable_service":false}'
-    [IO.File]::WriteAllText((Join-Path $Profil 'Default\Preferences'), $pref)
-  }
-  $argument = "--app=`"$Url`" --user-data-dir=`"$Profil`" --no-first-run --no-default-browser-check --disable-sync " +
-    '--disable-background-mode --hide-crash-restore-bubble --disable-features=msImplicitSignin,msEdgeSidebarV2,Translate'
-  $nyPid = [V]::Starta($Edge, $argument)
-  $ids = @($ids + $nyPid | Select-Object -Unique)
-  $slut = [DateTime]::Now.AddSeconds(20)
-  while (-not $f -and [DateTime]::Now -lt $slut) {
-    $tagen += [V]::Vakta($fore, [int[]]$ids, 100)
-    $f = Hitta-Fonster $ids
-  }
-  if (-not $f) { [V]::Las($false); $las.ReleaseMutex(); Svara @{ ok = $false; nytt = $false; skarm = 'annan'; fel = 'Edge startade, men inget fönster kom inom 20 sekunder.' } }
-  $mal = @($skarmar | Where-Object { $_.namn -eq $val.namn })[0]
-  [V]::Nytt($f.h, $mal)
+  $f = Oppna-Ny $skarmar $val $fore
+  if (-not $f) { [V]::Las($false); $las.ReleaseMutex(); Svara $EdgeKomInte }
 } else {
   [V]::Befintligt($f.h, $skarmar, $fore, [bool]$Vaxla)
 }
 $tagen += [V]::Vakta($fore, [int[]]$ids, $(if ($nytt) { 1200 } else { 200 }))
 [V]::Las($false)
-$pa = [V]::SkarmFor($f.h, $skarmar)
 $las.ReleaseMutex()
-Svara @{ ok = $true; nytt = $nytt; skarm = $(if ($val.laptop -and $pa -eq $val.namn) { 'laptop' } else { 'annan' })
-  pid = $ids[0]; hwnd = $f.h.ToInt64(); plats = [V]::Plats($f.h); varMinimerat = $f.min; fokusTaget = $tagen
-  fokusFore = $fore.ToInt64(); fokusEfter = [V]::Forgrund().ToInt64() }
+Lamna-Hjalpare
+$svar = Beskriv $f $ids $skarmar $val
+$svar.nytt = $nytt; $svar.fokusTaget = $tagen; $svar.fokusFore = $fore.ToInt64(); $svar.fokusEfter = [V]::Forgrund().ToInt64()
+Svara $svar
