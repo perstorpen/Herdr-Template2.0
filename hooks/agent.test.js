@@ -119,6 +119,8 @@ test('the update command is left to its own hook', () => {
   for (const prompt of ['nytt projekt kundportal', 'Öppna projekt kod', 'projekt', 'spara chattar', 'Hämta chattarna.']) {
     assert.ok(isHandledElsewhere(prompt), prompt);
   }
+  for (const prompt of ['tillval', 'Tillval prev', 'tillval ta bort prev']) assert.ok(isHandledElsewhere(prompt), prompt);
+  assert.ok(!isHandledElsewhere('jag vill ha tillvalet prev'));
   assert.ok(!isHandledElsewhere('vilket projekt ska vi börja med'));
   assert.ok(!isHandledElsewhere('spara chattarna i en mapp och förklara hur'));
 });

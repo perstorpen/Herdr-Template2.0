@@ -35,16 +35,22 @@ language (Swedish if they wrote Swedish), in short plain sentences, and tell the
    - A new project: `nytt projekt <namn>` in a chat opens it in a space of its own with every tab, its own To Do List and its own colour (`färg grön` in
      a chat changes it).
    - Later versions: the status line says when there is one, and typing `uppdatera` in a chat takes it.
+   - Extras: the template has some that are not installed with it. Mention only that they can type `tillval` in a chat to see them.
+     Never add one during the install; when they ask for one later, the skill `tillval` says how.
    Do not start herdr yourself: it is a full-screen program and must run in their own window.
 
 ## Removing the template
 
 When the person asks to remove it, say first what will go and ask once whether the list and the counter should go too.
+0. Extras first, while the template is still there: for every id under `installerade` in `~/.claude/herdr-template/tillval.json` run
+   `~/.local/bin/herdr-tillval ta-bort <id>`. If one says it cannot be removed, tell the person and stop there.
 1. In `~/.claude/settings.json`, remove every hook, the `statusLine` and the `CLAUDE_CODE_PLUGIN_DIRS` folder that point
    into `~/Herdr-Template2.0` (keep everything else; keep a copy of the file first in `~/.herdr-template-backups/`).
-2. `pkill -f 'Herdr-Template2.0/(agentbox/box|theme/theme).js run'`, `rm -f ~/.local/bin/herdr-template ~/.local/bin/codex-agent`,
+2. `pkill -f 'Herdr-Template2.0/(agentbox/box|theme/theme).js run'`, `rm -f ~/.local/bin/herdr-template ~/.local/bin/herdr-tillval ~/.local/bin/codex-agent`,
    `~/.local/bin/powershell.exe` only if it is a link into `~/Herdr-Template2.0` (left behind it would stop Windows' own from being found), and `~/.local/bin/gh` with `~/.local/opt/gh_*` only if
    the template put them there (a link into `~/.local/opt/gh_`), `rm -rf ~/.claude/skills/model-jobs ~/.codex/skills/model-jobs`,
+   each other folder in `~/Herdr-Template2.0/skills/` from `~/.claude/skills/` when the two are the same (`diff -r -x __pycache__`; if one
+   differs, the person has a skill of their own by that name or has changed it: ask),
    `rm -f ~/.codex/AGENTS.md` (only if it is the template's: it starts `# AGENTS.md – Codex in Herdr-Template2.0`), and
    `rm -rf ~/Herdr-Template2.0`.
 3. Only if they said yes: `rm -rf ~/.claude/herdr-template` (the lists, the counter, the projects' colours, the months, the pause setting).

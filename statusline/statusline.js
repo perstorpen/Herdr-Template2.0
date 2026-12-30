@@ -22,6 +22,7 @@ const os = require('os');
 const path = require('path');
 
 const taskClock = require('../hooks/clock.js');
+const tillval = require('../tillval/tillval.js');
 
 const HOME = os.homedir();
 const DATA = process.env.HERDR_TEMPLATE_DATA || path.join(HOME, '.claude', 'herdr-template');
@@ -340,7 +341,8 @@ function newerVersion() {
   return compareVersions(known.remote, local) > 0 ? known.remote.trim() : null;
 }
 
-// Fetches and reads the version on GitHub. Run in a process of its own, never by the status line itself.
+// Fetches and reads the version on GitHub, and which optional extras there are (tillval/tillval.js). Run in a process of its
+// own, never by the status line itself.
 function checkForUpdate() {
   const git = (...args) => require('child_process').spawnSync('git', ['-C', TEMPLATE_REPO, ...args], { encoding: 'utf8', timeout: 60000 });
   let remote = null;
@@ -348,7 +350,9 @@ function checkForUpdate() {
     const shown = git('show', 'origin/main:version.txt');
     if (shown.status === 0 && isVersion(shown.stdout)) remote = shown.stdout.trim();
   }
-  const result = { checkedAt: new Date().toISOString(), local: localVersion(), remote };
+  let extras = [];
+  try { extras = tillval.check(); } catch { /* none known */ }
+  const result = { checkedAt: new Date().toISOString(), local: localVersion(), remote, tillval: extras };
   fs.mkdirSync(DATA, { recursive: true });
   const tmp = `${UPDATE_FILE}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(result));
@@ -600,6 +604,9 @@ function render(input, ledger) {
   let newer = null;
   try { newer = newerVersion(); } catch { /* no notice */ }
   if (newer) first.push(c.yellow(c.bold(`⬆ Ny version ${newer}: skriv uppdatera`)));
+  let extra = null;
+  try { extra = tillval.notice((readUpdate() || {}).tillval); } catch { /* no notice */ }
+  if (extra) first.push(c.yellow(extra));
 
   const ctx = input.context_window || {};
   const now = ctx.current_usage || {};

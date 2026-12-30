@@ -28,6 +28,29 @@ shows them the CHANGELOG sections that are new to them. So for every change peop
    will notice. No technical words.
 4. Commit and push to `main`. That is the release.
 
+## Optional extras (tillval)
+
+Things not everyone needs lie on the branch `tillval` of this repository, never on `main`, and the two are never merged. Nobody gets one
+without asking for it. Work on the branch in a folder of its own: `git worktree add ../herdr-tillval-dev tillval`.
+
+```
+README.md        the list for people who read it on GitHub, in Swedish
+tillval.json     { "tillval": [ { "id": "prev", "namn": "PreV", "version": "1.0.0", "kort": "<one Swedish line>", "kraver": "windows" or null } ] }
+<id>/            installera.sh, ta-bort.sh, NYTT.md (sections as in CHANGELOG.md), and all it needs
+```
+
+- The id is small letters, digits and `-`. It never changes: what people have installed is kept by it.
+- `installera.sh` and `ta-bort.sh` are run with bash in the folder where the extra stays (`~/.claude/herdr-template/tillval/<id>/`). Exit 0
+  means done; what they print is shown to the person, so plain Swedish. Nobody can answer a question there, and `sudo` cannot be used.
+- `installera.sh` can be run again over itself and over an older version, and leaves nothing outside the folder but links and files that
+  `ta-bort.sh` takes away. `ta-bort.sh` also works after an install that stopped halfway. It keeps a file that is not the extra's own.
+- An extra that puts a skill in `~/.claude/skills/` or a command in `~/.local/bin/` first looks whether someone else's is there, and then stops.
+- Rule 1 above holds there too: nothing personal. So does the language: plain Swedish for people, English in code.
+
+To release a new extra or a new version: run its tests; try `installera.sh`, a second time, and `ta-bort.sh` in a throwaway HOME; raise
+`version` in `tillval.json`; add the section `## <version> – <date>` at the top of its `NYTT.md`; bring the README list up to date; commit
+and push the branch `tillval`. That is the release. `main` needs no new version for it: the status line finds the extra within six hours.
+
 ## Where things are
 
 | Part | Files |
@@ -37,6 +60,7 @@ shows them the CHANGELOG sections that are new to them. So for every change peop
 | Saving the chats on GitHub (`spara chattar`, `hämta chattar`, the Stop hook) | `chats/chats.js` |
 | To Do List and `to do` | `todo/todo.js` |
 | Kontroll and `kontroll genomgång` | `kontroll/kontroll.js` |
+| Optional extras: `tillval`, `herdr-tillval`, the notice about new ones | `tillval/tillval.js`, `skills/tillval/SKILL.md` (for Claude); the extras themselves on the branch `tillval` |
 | Status line, counter, update notice | `statusline/statusline.js` |
 | Buttons under the prompt | `mod/` (a Claude Code mod; tests with `claude plugin test mod`) |
 | `info`, `uppdatera`, `pause`, `agent`, `time` | `hooks/` |
@@ -47,4 +71,5 @@ shows them the CHANGELOG sections that are new to them. So for every change peop
 | What runs in the background per herdr session | `lib/background.sh` (the boxes and the colours; `start.sh` and `install.sh` start them anew) |
 | Copying from a chat to Windows | `clip/powershell.exe` |
 | The Codex tab, Codex helpers, Codex's rules | `codex/codex-agent`, `codex/AGENTS.md` (installed as `~/.codex/AGENTS.md`) |
+| The bundled skills (other people's, fixed copies that were read first; never fetched anew at install) | `skills/`, sources and changes in `skills/README.md` |
 | How a chat leads helpers, and which model does which job | `skills/model-jobs/SKILL.md` (installed for Claude and Codex) |

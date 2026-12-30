@@ -9,6 +9,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const tillval = require('../tillval/tillval.js');
 
 // How a chat leads a task with helpers. Made from what was published on leading Opus and Astra together (the skill
 // model-jobs has the sources): plan and fix what the parts share first, brief with what done means, take each part in as it
@@ -40,7 +41,8 @@ const CHOOSING = `Choose how many extra agents suit the task, counting what real
 const { COMMAND: COLOUR_COMMAND } = require('../theme/colours.js');
 
 // Prompts the template's other commands, or Claude Code itself, handle: info, uppdatera, pause (and its forms), time, to do ...,
-// do list, gör punkt N, projekt, nytt/öppna projekt <namn>, spara/hämta chattar, färg <namn>, slash commands and ! commands.
+// do list, gör punkt N, projekt, nytt/öppna projekt <namn>, spara/hämta chattar, färg <namn>, tillval (and its
+// forms), slash commands and ! commands.
 const HANDLED_ELSEWHERE = [
   /^\s*(?:info|time|do[\s-]?list(?:an)?|uppdatera(?:\s+mallen)?|update)\s*[.!?]?\s*$/i,
   /^\s*pause(?:\s+(?:off|av|on|på|\d{1,3})\s*%?)?\s*[.!]?\s*$/i,
@@ -51,7 +53,7 @@ const HANDLED_ELSEWHERE = [
   /^\s*(?:spara|hämta)\s+(?:alla\s+)?chatt(?:ar|arna)?\s*[.!]?\s*$/i,
   /^\s*[/!]/,
 ];
-const isHandledElsewhere = prompt => HANDLED_ELSEWHERE.some(pattern => pattern.test(prompt));
+const isHandledElsewhere = prompt => HANDLED_ELSEWHERE.some(pattern => pattern.test(prompt)) || tillval.parse(prompt) !== null;
 
 function parseCommand(prompt) {
   const match = /^\s*agent\s+(rec|\d+)[:,.;]?(?:\s+[–-]?\s*([\s\S]*))?$/i.exec(prompt);

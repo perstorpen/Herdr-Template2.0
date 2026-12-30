@@ -32,7 +32,10 @@ TO DO LIST
 SKRIV I EN CHATT
   info                     Visar den här texten. Kostar inga tokens.
   uppdatera                Hämtar den nyaste versionen av mallen och visar vad som är nytt. Statusraden säger till
-                           (⬆ Ny version) när det finns en. Kostar inga tokens.
+                           (⬆ Ny version) när det finns en. Tar också nya versioner av dina tillval. Kostar inga tokens.
+  tillval                  Visar vad du kan lägga till i mallen om du vill, och vad du redan har. Inget av det kommer med av
+                           sig självt. Statusraden säger till när det finns något nytt. Kostar inga tokens.
+  tillval <namn>           Lägger till det, till exempel  tillval prev .  tillval ta bort <namn>  tar bort det igen.
   to do <vad som ska göras>
                            Lägger det på To do-listan i stället för att skicka det till chatten. Flera saker i samma
                            meddelande blir flera punkter.
@@ -69,6 +72,13 @@ KONTROLL
   kontroll genomgång       Skriv det i en chatt första gången: den går igenom hela systemet och lägger upp punkter för
                            allt som finns, grupperade efter systemets egna delar. Kan ta en stund i ett stort system.
   K3 är fel, <varför>      Du kan också svara i en chatt. Chatten markerar bara det du själv säger.
+
+SKILLS
+  Färdiga arbetssätt som följer med mallen. Två startar du själv, de andra använder chatten när de passar.
+  /grill-me                Chatten frågar ut dig om en idé tills planen håller.
+  /handoff                 Sammanfattar chatten så att en ny chatt kan ta över.
+  Av sig själva            Dela upp ett system i delar, skriva en plan före ett större bygge, välja stil och färger,
+                           granska en sidas design, dela arbete på flera agenter och skriva egna skills.
 
 KNAPPARNA UNDER SKRIVRUTAN
   /compact                 Gör chattens historik kortare, så att den får plats och kostar mindre.

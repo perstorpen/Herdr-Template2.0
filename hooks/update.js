@@ -5,7 +5,8 @@
 //   1. refuses when files of the template itself have been changed on this computer, so nothing of the person's is lost,
 //   2. fetches the new version from GitHub (git pull --ff-only),
 //   3. runs install.sh again, which lays the new settings out,
-//   4. says which version it went from and to, and what is new (the sections of CHANGELOG.md in between).
+//   4. says which version it went from and to, and what is new (the sections of CHANGELOG.md in between),
+//   5. takes newer versions of the extras the person has added (tillval/tillval.js), also when the template itself is up to date.
 // The status line says when a new version is out (statusline.js, checkForUpdate).
 const fs = require('fs');
 const path = require('path');
@@ -16,6 +17,8 @@ const REPO = process.env.HERDR_TEMPLATE_REPO || path.join(__dirname, '..');
 // Together under the hook's timeout in the settings (300 s).
 const PULL_TIMEOUT_MS = 90 * 1000;
 const INSTALL_TIMEOUT_MS = 180 * 1000;
+const ALL_MS = 285 * 1000;
+const EXTRAS_MS = 90 * 1000; // less than this left: the extras wait for the next time
 
 const isUpdate = prompt => /^\s*(?:uppdatera(?:\s+mallen)?|update)\s*[.!]?\s*$/i.test(prompt);
 
@@ -60,7 +63,27 @@ function gitProblem(result) {
   return `Uppdateringen gick inte att hämta: ${text.trim().split('\n').slice(-2).join(' ') || 'okänt fel'}.`;
 }
 
+// The extras, by the code that was just fetched. The text to add, or '' when there is nothing to say. They get what is left of the
+// hook's time, less a minute to put a version that fails back.
+function updateExtras(started) {
+  const script = path.join(REPO, 'tillval', 'tillval.js');
+  if (!fs.existsSync(script)) return '';
+  const left = ALL_MS - (Date.now() - started);
+  if (left < EXTRAS_MS) {
+    const data = process.env.HERDR_TEMPLATE_DATA || path.join(require('os').homedir(), '.claude', 'herdr-template');
+    let any = false;
+    try { any = Object.keys(JSON.parse(fs.readFileSync(path.join(data, 'tillval.json'), 'utf8')).installerade || {}).length > 0; } catch { /* none */ }
+    return any ? '\nDina tillval hann inte kollas. Skriv uppdatera en gång till.' : '';
+  }
+  const run = spawnSync(process.execPath, [script, 'uppdatera', '--quiet', `--seconds=${Math.max(1, Math.floor(left / 1000) - 60)}`], {
+    encoding: 'utf8', timeout: left, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (run.error || (run.status !== 0 && !run.stdout)) return '\nDina tillval gick inte att uppdatera. Skriv uppdatera en gång till.';
+  return run.stdout.trim() ? `\n${run.stdout.trim()}` : '';
+}
+
 function update() {
+  const started = Date.now();
   if (!fs.existsSync(path.join(REPO, '.git'))) return `Mallens mapp (${REPO}) är ingen git-mapp, så den kan inte uppdateras härifrån.`;
 
   const changed = git('status', '--porcelain', '--untracked-files=no');
@@ -77,7 +100,7 @@ function update() {
   const pulled = git('pull', '--ff-only', '--quiet');
   if (pulled.status !== 0 || pulled.error) return gitProblem(pulled);
   const after = git('rev-parse', 'HEAD').stdout.trim();
-  if (before === after) return `Mallen är redan den senaste versionen (${from}).`;
+  if (before === after) return [`Mallen är redan den senaste versionen (${from}).`, updateExtras(started)].filter(Boolean).join('\n');
 
   const to = version();
   const install = spawnSync('bash', [path.join(REPO, 'install.sh'), '--no-windows'], {
@@ -92,7 +115,7 @@ function update() {
 
   let news = [];
   try { news = changelogSections(fs.readFileSync(path.join(REPO, 'CHANGELOG.md'), 'utf8'), from, to); } catch { /* no changelog */ }
-  return [head, news.length ? `\nNytt:\n\n${news.join('\n\n')}` : '',
+  return [head, news.length ? `\nNytt:\n\n${news.join('\n\n')}` : '', updateExtras(started),
     '\nStäng Windows Terminal och starta mallen igen (herdr-template), så får alla chattar det nya.'].filter(Boolean).join('\n');
 }
 

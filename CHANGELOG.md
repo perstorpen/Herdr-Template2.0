@@ -2,6 +2,15 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.13.0 – 2026-12-30
+
+- **Tillval:** nu finns det saker du kan lägga till i mallen om du vill ha dem. Inget av dem kommer med av sig självt. Skriv `tillval` i en chatt för att se vad som finns.
+- **Lägg till och ta bort:** skriv till exempel `tillval prev`, eller säg bara till chatten att du vill ha det. `tillval ta bort prev` tar bort det igen.
+- **Nytt tillval:** statusraden säger till när det finns ett du inte har sett.
+- **Uppdatera:** `uppdatera` hämtar också nya versioner av de tillval du har, men lägger aldrig till några nya.
+- **Nio skills följer med:** färdiga arbetssätt för att bygga system, designa och leda agenter. Skriv `/grill-me` så frågar chatten ut dig om en idé tills planen håller, och `/handoff` för att låta en ny chatt ta över. De andra använder chatten själv när de passar: dela upp ett system, skriva en plan, välja stil och färger, granska en sidas design, dela arbete på flera agenter och skriva egna skills.
+- Har du redan en egen skill med samma namn byts den ut, och din gamla sparas i `~/.herdr-template-backups/`.
+
 ## 2.12.0 – 2026-12-29
 
 - **En agentruta per projekt:** under varje projekts namn i sidopanelen finns nu en egen ruta med chattarna som arbetar där och deras hjälpare.

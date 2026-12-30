@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Installs Herdr-Template2.0 on this computer (Ubuntu, also in WSL on Windows):
 #   Node, Claude Code, herdr, Codex and GitHub's gh (for saving the chats) when they are missing, the template's settings for Claude Code (status line, hooks,
-#   buttons), Codex's rules and the skill model-jobs, herdr's look, the command `herdr-template`, and on Windows the Nerd Font
+#   buttons), Codex's rules, the skills in skills/, herdr's look, the commands `herdr-template` and `herdr-tillval`, and on Windows the Nerd Font
 #   for the icons.
-# Safe to run again. A file it replaces is first kept in ~/.herdr-template-backups/<time>/.
+# The optional extras (tillval) are never added here, only by the person's own word. Safe to run again. A file it replaces is first kept in ~/.herdr-template-backups/<time>/.
 #
 #   ./install.sh               everything
 #   ./install.sh --no-windows  skip the font and Windows Terminal
@@ -150,7 +150,14 @@ apply_settings() {
   restart_background
   mkdir -p "$DATA_DIR" "$HOME/.local/bin"
   ln -sfn "$REPO/start.sh" "$HOME/.local/bin/herdr-template"
-  chmod +x "$REPO/start.sh"
+  chmod +x "$REPO/start.sh" "$REPO/tillval/tillval.js"
+  local extras="$HOME/.local/bin/herdr-tillval"
+  if [ -e "$extras" ] && [ ! -L "$extras" ]; then
+    mkdir -p "$BACKUP_DIR"
+    mv "$extras" "$BACKUP_DIR/"
+    echo "   Ersatt, den gamla finns i $BACKUP_DIR: $extras"
+  fi
+  ln -sfn "$REPO/tillval/tillval.js" "$extras"
 }
 
 # Codex (OpenAI) for the Codex tab: the program in ~/.local, herdr's hook for it, its rules (~/.codex/AGENTS.md), the skill
@@ -182,6 +189,20 @@ install_clip() {
   [ -x /mnt/c/Windows/System32/clip.exe ] || return 0
   if [ -e "$target" ] && [ "$(readlink "$target")" != "$REPO/clip/powershell.exe" ]; then return 0; fi
   ln -sfn "$REPO/clip/powershell.exe" "$target"
+}
+
+# The skills for building and design, for Claude: every folder in skills/ but model-jobs, which install_codex lays out. They are
+# fixed copies of other people's skills (skills/README.md says whose), and `tillval`, the template's own.
+install_skills() {
+  say "Lägger in skills för att bygga, designa och leda agenter"
+  local folder file
+  for folder in "$REPO"/skills/*/; do
+    [ "$(basename "$folder")" = model-jobs ] && continue
+    while IFS= read -r -d '' file; do
+      place "$file" "$HOME/.claude/skills/${file#"$REPO/skills/"}" | { grep -v '^   Ny fil:' || true; }
+    done < <(find "$folder" -type f -not -name '*.pyc' -print0)
+    echo "   $(basename "$folder")"
+  done
 }
 
 run_powershell() {
@@ -245,6 +266,7 @@ apply_settings
 connect_herdr_to_claude
 install_clip
 install_codex
+install_skills
 [ "$WANT_WINDOWS" -eq 1 ] && setup_windows
 
 say "Klart!"
@@ -254,5 +276,5 @@ cat <<EOF
    3. Första gången loggar du in på ditt Claude-konto i en av chattarna, och svarar ja på frågan om du litar på mappen.
    4. För fliken Codex, en gång:   codex login   (ditt ChatGPT-konto; utan det står fliken och väntar)
    5. För att chattarna sparas på GitHub, en gång:   gh auth login   (ditt GitHub-konto; utan det sparas de bara här)
-   Skriv info i en chatt för att se alla kommandon.
+   Skriv info i en chatt för att se alla kommandon, och tillval för att se vad du kan lägga till om du vill.
 EOF

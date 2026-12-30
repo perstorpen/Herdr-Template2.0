@@ -25,8 +25,12 @@ chattar med Claude igång bredvid varandra, och lägger till det som gör dem l�
   ChatGPT-kontots gräns för Codex som är använt.
 - **Chattarna sparas på GitHub** av sig själva, i ditt eget privata repo `claude-chattar`, ett projekt per rad. Går
   datorn sönder hämtar `hämta chattar` tillbaka allt på en ny dator.
+- **Skills för att bygga och designa**: nio färdiga arbetssätt som följer med. `/grill-me` frågar ut dig om en idé tills
+  planen håller, och chatten använder själv de andra när den planerar, designar eller delar upp ett arbete.
+- **Tillval**: saker du kan lägga till om du vill, till exempel ett fönster som visar bilder och sidor. Inget av dem kommer med
+  av sig självt. Skriv `tillval` för att se vilka som finns.
 - **Uppdateringar med ett ord**: statusraden säger till när det finns en ny version, och `uppdatera` hämtar den.
-- **Kommandona** `info`, `uppdatera`, `nytt projekt`, `färg`, `spara chattar`, `kontroll genomgång`, `to do`, `do list`, `gör punkt N`, `agent`, `time` och `pause`. Skriv `info` i en chatt för att
+- **Kommandona** `info`, `uppdatera`, `tillval`, `nytt projekt`, `färg`, `spara chattar`, `kontroll genomgång`, `to do`, `do list`, `gör punkt N`, `agent`, `time` och `pause`. Skriv `info` i en chatt för att
   se alla.
 
 Allt börjar tomt: listan, räknaren och månaderna fylls när du använder mallen.
@@ -179,6 +183,8 @@ Skriv dem som ett eget meddelande i en chatt.
 |---|---|
 | `info` | Visar vad mallen är och alla kommandon. Kostar inga tokens. |
 | `uppdatera` | Hämtar den nyaste versionen av mallen och visar vad som är nytt. Kostar inga tokens. |
+| `tillval` | Visar vad du kan lägga till i mallen och vad du redan har. Kostar inga tokens. |
+| `tillval <namn>` | Lägger till ett tillval, till exempel `tillval prev`. `tillval ta bort <namn>` tar bort det igen. Du kan också bara säga till chatten: "jag vill ha PreV". |
 | `kontroll genomgång` | Chatten går igenom hela systemet du bygger och lägger upp punkter i Kontroll för allt som finns. Gör det en gång, när du börjar använda Kontroll. |
 | `to do <vad som ska göras>` | Lägger det på To Do List i stället för att skicka det till chatten. Flera saker i samma meddelande blir flera punkter. Claude Haiku skriver en kort titel och en förklaring till varje punkt. |
 | `do list` | Chatten gör alla punkter du har färgat lila. Finns inga lila händer inget. |
@@ -207,6 +213,35 @@ Så leder chatten ett uppdrag med hjälpare, efter det som andra har kommit fram
 En chatt säger alltid tydligt hur långt den har kommit. Så länge agenter eller tester arbetar börjar dess meddelande med
 en röd rad `PÅGÅENDE` och vad som fortfarande körs. Först när allt är färdigt och inget arbete pågår börjar rapporten med
 en grön rad `100 % KLART`. Chatten avslutar inte sitt svar medan dess agenter arbetar.
+
+### Skills
+
+En skill är ett färdigt arbetssätt som Claude kan följa. De här följer med mallen och fungerar i alla projekt:
+
+| Skill | Vad den gör | Hur den startar |
+|---|---|---|
+| `grill-me` | Frågar ut dig om en idé tills planen håller (använder `grilling`) | Du skriver `/grill-me` |
+| `handoff` | Sammanfattar chatten så att en ny chatt kan ta över | Du skriver `/handoff` |
+| `codebase-design` | Delar upp ett system i tydliga delar som är lätta att ändra | Av sig själv |
+| `writing-plans` | Skriver en plan steg för steg före ett större bygge | Av sig själv |
+| `ui-ux-pro-max` | Hjälper till att välja stil, färger, typsnitt och diagram | Av sig själv |
+| `web-design-guidelines` | Granskar en sidas design mot en lista med regler | Av sig själv |
+| `dispatching-parallel-agents` | Delar upp arbete på flera agenter samtidigt | Av sig själv |
+| `writing-for-agents` | Hjälper till att skriva egna skills och CLAUDE.md-filer | Av sig själv |
+
+De är gjorda av andra och fritt licensierade. `skills/README.md` säger vem som gjort vad.
+
+### Tillval
+
+Ett tillval är något som inte alla behöver. Därför följer det inte med när mallen installeras, utan du lägger till det själv.
+
+1. Skriv `tillval` i en chatt. Du ser vad som finns, vad som är nytt och vad du redan har. Listan finns också på GitHub, i
+   [branchen `tillval`](https://github.com/perstorpen/Herdr-Template2.0/tree/tillval).
+2. Skriv `tillval` och namnet, till exempel `tillval prev`, eller säg till chatten att du vill ha det.
+3. `tillval ta bort prev` tar bort det igen.
+
+Statusraden visar **Nytt tillval** när det har kommit ett som du inte har sett. `uppdatera` hämtar nya versioner av de
+tillval du har och lägger aldrig till några andra. En del tillval kräver Windows; det står i listan.
 
 ### Projekt och sparade chattar
 
@@ -305,7 +340,7 @@ uppdatera
 ```
 
 Mallen hämtar den nya versionen, installerar den och visar vad som är nytt. Stäng sedan Windows Terminal och starta
-mallen igen. Din lista, Kontroll och räknaren påverkas inte. Allt som har ändrats står i [CHANGELOG.md](CHANGELOG.md).
+mallen igen. Dina tillval uppdateras samtidigt. Din lista, Kontroll och räknaren påverkas inte. Allt som har ändrats står i [CHANGELOG.md](CHANGELOG.md).
 
 ## Ta bort
 
@@ -338,6 +373,7 @@ Ta bort Herdr-Template2.0 åt mig. Följ instruktionerna i https://raw.githubuse
 |---|---|
 | Mallen själv | `~/Herdr-Template2.0` |
 | Räknaren, månaderna, pausens inställning, effort per chatt | `~/.claude/herdr-template/` |
+| Tillvalen du har lagt till | `~/.claude/herdr-template/tillval/` |
 | Kontroll | `kontroll.jsonl` i projektmappen |
 | Projekten | `~/projekt/` |
 | Chattarna | `~/.claude/projects/`, och sparade i ditt privata GitHub-repo `claude-chattar` |
@@ -347,6 +383,7 @@ Ta bort Herdr-Template2.0 åt mig. Följ instruktionerna i https://raw.githubuse
 | Kopieringen från chattarna till Windows | `~/.local/bin/powershell.exe`, en länk till `clip/` i mallen |
 | Codex regler, inställningar och inloggning | `~/.codex/` (`AGENTS.md`, `config.toml`); hjälparnas arbetskopior i `~/codex-worktrees/` |
 | Skillen model-jobs | `~/.claude/skills/model-jobs/` och `~/.codex/skills/model-jobs/` |
+| De andra skills som följer med | `~/.claude/skills/` |
 | Claude Codes inställningar, som mallen lagt till i | `~/.claude/settings.json` |
 | herdrs utseende | `~/.config/herdr/config.toml` |
 | Säkerhetskopior från installationen | `~/.herdr-template-backups/` |
@@ -367,6 +404,8 @@ Mallen kan hämtas och användas av vem som helst. Ändringar i själva repot p�
 | Kontroll och `kontroll genomgång` | `kontroll/kontroll.js` |
 | Fliken Codex och Codex-hjälparna | `codex/codex-agent`, `codex/AGENTS.md`, `skills/model-jobs/SKILL.md` |
 | `info`, `uppdatera`, `pause`, `agent`, `time`, `projekt`, klockan bakom Uppdrag | `hooks/` |
+| Tillval | `tillval/tillval.js`; själva tillvalen ligger i branchen `tillval` |
+| Skills som följer med | `skills/`, källorna i `skills/README.md` |
 | Versionen och vad som är nytt | `version.txt`, `CHANGELOG.md` |
 | herdrs utseende | `config/herdr-config.toml` |
 | Agentrutorna och GPT-gränsen | `agentbox/` |

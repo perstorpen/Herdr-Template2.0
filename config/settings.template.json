@@ -15,6 +15,7 @@
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/theme/colours.js", "timeout": 10 }] },
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/chats/chats.js hook", "timeout": 900, "statusMessage": "Sparar eller hämtar chattarna …" }] },
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/hooks/update.js", "timeout": 300, "statusMessage": "Uppdaterar mallen …" }] },
+      { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/tillval/tillval.js hook", "timeout": 300, "statusMessage": "Kollar tillval …" }] },
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/todo/todo.js hook", "timeout": 30 }] },
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/kontroll/kontroll.js hook", "timeout": 10 }] },
       { "hooks": [{ "type": "command", "command": "__NODE__ __REPO__/hooks/pause.js prompt", "timeout": 10 }] },
