@@ -52,6 +52,8 @@ typ  = bild | sida | pdf | film | ljud | modell3d | text | adress
 - Window there: left where the user put it; if minimised it is brought back. Never takes the keyboard from what the user is typing in, and never
   touches the user's other Edge or Chrome windows.
 - Behind other windows: raised, unless the window the user works in is on the same screen.
+- `{ vaxla: true }` (`prev --vaxla`, the button `PreV` under the prompt): a window that is seen is minimised (`minimerat: true`). Minimised,
+  closed or covered to about half or more by other windows: it comes forward, also over the window the user works in.
 - Edge takes the keyboard by itself when a window the user has used comes back from minimised. The script therefore locks the foreground
   (`LockSetForegroundWindow`) while it works, and gives the keyboard back if it is taken all the same. Windows allows both only to the
   program that had the last input, hence the empty mouse message. `AttachThreadInput` does not work for this (tried 2026-12-30).

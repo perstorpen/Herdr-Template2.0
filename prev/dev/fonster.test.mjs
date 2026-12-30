@@ -55,6 +55,7 @@ test('arguments to the script', () => {
   assert.deepEqual(fonsterArgument('http://127.0.0.1:4890/'), ['-Url', 'http://127.0.0.1:4890/', '-Titel', 'PreV']);
   assert.deepEqual(fonsterArgument('u', { fonsterTitel: 'Prov', profil: 'C:\\p', edge: 'C:\\e.exe' }),
     ['-Url', 'u', '-Titel', 'Prov', '-Profil', 'C:\\p', '-Edge', 'C:\\e.exe']);
+  assert.deepEqual(fonsterArgument('u', { vaxla: true }), ['-Url', 'u', '-Titel', 'PreV', '-Vaxla']);
 });
 
 test('a foreign address, missing PowerShell and missing Edge give an error, not a crash', async () => {

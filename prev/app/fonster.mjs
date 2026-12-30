@@ -38,14 +38,16 @@ export function kontrolleraAdress(url) {
   return u.href.replace(/"/g, '%22');
 }
 
-export function fonsterArgument(url, { fonsterTitel = 'PreV', profil, edge } = {}) {
+export function fonsterArgument(url, { fonsterTitel = 'PreV', profil, edge, vaxla } = {}) {
   const args = ['-Url', url, '-Titel', fonsterTitel];
   if (profil) args.push('-Profil', profil);
   if (edge) args.push('-Edge', edge);
+  if (vaxla) args.push('-Vaxla');
   return args;
 }
 
-// Opens the window, or brings the open one forward, without taking the keyboard.
+// Opens the window, or brings the open one forward, without taking the keyboard. With `vaxla` a window that is seen is minimised
+// instead: { minimerat: true }.
 // `profil` (a Windows folder), `edge` and `powershell` are for tests.
 export async function oppnaFonster(url, val = {}) {
   const adress = kontrolleraAdress(url);

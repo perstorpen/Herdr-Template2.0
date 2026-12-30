@@ -1,5 +1,6 @@
 ﻿# Opens the PreV window on the laptop's own screen, or finds the one that is open. Never takes the keyboard.
 # Called by app/fonster.mjs. Prints one line of JSON: { ok, nytt, skarm, fel, ... }.
+#   -Vaxla                minimises the window when it is seen, else brings it forward or opens it (then also: minimerat)
 #   -Prov valj -Data <file>   only chooses a screen from sample data (dev/fonster.test.mjs)
 #   -Prov skarmar             only lists the screens
 param(
@@ -7,6 +8,7 @@ param(
   [string]$Titel = 'PreV',
   [string]$Profil = '',
   [string]$Edge = '',
+  [switch]$Vaxla,
   [string]$Prov = '',
   [string]$Data = ''
 )
@@ -61,6 +63,7 @@ public static class V {
     public int cb; public string res, desk, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, cb2;
     public IntPtr res2, i, o, e; }
   [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr p, t; public int pid, tid; }
+  [StructLayout(LayoutKind.Sequential)] struct POINT { public int x, y; }
   delegate bool MonProc(IntPtr h, IntPtr dc, ref RECT r, IntPtr d);
   delegate bool WinProc(IntPtr h, IntPtr d);
   [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
@@ -86,6 +89,8 @@ public static class V {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT p);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateProcess(string app,
     StringBuilder cmd, IntPtr a, IntPtr b, bool inh, uint f, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
@@ -165,16 +170,29 @@ public static class V {
   public static void Nytt(IntPtr h, VSkarm s) { Dpi(); ShowWindow(h, 4); Fyll(h, s); Overst(h); }
 
   // A window that is there keeps its place. Minimised: back, and full again if it was maximised. Behind others: to the top, unless
-  // the window the user works in is on the same screen.
-  public static void Befintligt(IntPtr h, VSkarm[] skarmar, IntPtr forgrund) {
+  // the window the user works in is on the same screen. `alltid`: to the top all the same, as the user asked for it.
+  public static void Befintligt(IntPtr h, VSkarm[] skarmar, IntPtr forgrund, bool alltid) {
     Dpi();
     if (IsIconic(h)) {
       var p = new WINDOWPLACEMENT(); p.length = Marshal.SizeOf(p); GetWindowPlacement(h, ref p);
       ShowWindow(h, 4);
       if ((p.flags & 2) != 0) { IntPtr m = MonitorFromWindow(h, 2); foreach (var s in skarmar) if (s.hm == m) Fyll(h, s); }
       Overst(h);
-    } else if (forgrund != h && MonitorFromWindow(forgrund, 2) != MonitorFromWindow(h, 2)) Overst(h);
+    } else if (alltid || (forgrund != h && MonitorFromWindow(forgrund, 2) != MonitorFromWindow(h, 2))) Overst(h);
   }
+
+  // Can the user see it? About half of it or more is on a screen with no other window over it.
+  public static bool Syns(IntPtr h) {
+    if (IsIconic(h)) return false;
+    int[] p = Plats(h); int fria = 0; const int N = 12;
+    for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) {
+      var q = new POINT { x = p[0] + p[2] * (2 * i + 1) / (2 * N), y = p[1] + p[3] * (2 * j + 1) / (2 * N) };
+      if (GetAncestor(WindowFromPoint(q), 2) == h) fria++;
+    }
+    return fria * 2 >= N * N;
+  }
+
+  public static void Minimera(IntPtr h) { ShowWindow(h, 6); }
 
   public static string SkarmFor(IntPtr h, VSkarm[] skarmar) {
     Dpi(); IntPtr m = MonitorFromWindow(h, 2);
@@ -254,6 +272,12 @@ $fore = [V]::Forgrund()
 [V]::Las($true)
 $ids = @(Hitta-Processer)
 $f = Hitta-Fonster $ids
+if ($Vaxla -and $f -and [V]::Syns($f.h)) {
+  [V]::Minimera($f.h)
+  [V]::Las($false)
+  $las.ReleaseMutex()
+  Svara @{ ok = $true; nytt = $false; minimerat = $true; skarm = 'annan'; pid = $ids[0]; hwnd = $f.h.ToInt64() }
+}
 $nytt = -not $f
 $tagen = 0
 if ($nytt) {
@@ -279,7 +303,7 @@ if ($nytt) {
   $mal = @($skarmar | Where-Object { $_.namn -eq $val.namn })[0]
   [V]::Nytt($f.h, $mal)
 } else {
-  [V]::Befintligt($f.h, $skarmar, $fore)
+  [V]::Befintligt($f.h, $skarmar, $fore, [bool]$Vaxla)
 }
 $tagen += [V]::Vakta($fore, [int[]]$ids, $(if ($nytt) { 1200 } else { 200 }))
 [V]::Las($false)

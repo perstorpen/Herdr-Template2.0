@@ -14,6 +14,7 @@ const HJALP = `prev <fil | mapp med index.html | http-adress> [--titel "..."] [-
   --namn  samma ruta även när filen heter olika från gång till gång
   --tyst  lägg i listan utan att öppna fönstret
 prev --oppna     öppna fönstret     prev --lista    det som ligger i PreV
+prev --vaxla     minimera fönstret om det syns, annars ta fram det
 prev --stoppa    stoppa servern     prev --genvag   lägg genvägen PreV på skrivbordet`;
 
 const dod = (t) => { console.error(t); process.exit(1); };
@@ -70,15 +71,15 @@ function vem() {
   return { space: (w && fraga('workspace', 'get', w)?.workspace?.label) || 'Utanför herdr', flik: (t && fraga('tab', 'get', t)?.tab?.label) || path.basename(process.cwd()) };
 }
 
-async function fonster() {
+async function fonster(val) {
   const { oppnaFonster } = await import(path.join(HAR, 'app/fonster.mjs'));
-  const r = await oppnaFonster(`${URL_}/`);
-  return r.ok ? { ok: true, pid: r.pid, text: r.skarm === 'laptop' ? 'fönstret är på laptopskärmen' : 'fönstret är öppet' }
+  const r = await oppnaFonster(`${URL_}/`, val);
+  return r.ok ? { ok: true, pid: r.pid, text: r.minimerat ? 'fönstret är minimerat' : r.skarm === 'laptop' ? 'fönstret är på laptopskärmen' : 'fönstret är öppet' }
     : { ok: false, text: `fönstret gick inte att öppna: ${r.fel}` };
 }
 
 const TA_VARDE = new Set(['--titel', '--namn']);
-const KAN = new Set([...TA_VARDE, '--tyst', '--oppna', '--vanta', '--lista', '--stoppa', '--genvag', '--ta-bort-genvag', '--hjalp', '--help', '-h']);
+const KAN = new Set([...TA_VARDE, '--tyst', '--oppna', '--vaxla', '--vanta', '--lista', '--stoppa', '--genvag', '--ta-bort-genvag', '--hjalp', '--help', '-h']);
 const val = {}, mal = [];
 for (let a = process.argv.slice(2), i = 0; i < a.length; i++) {
   if (!a[i].startsWith('-')) mal.push(a[i]);
@@ -113,6 +114,11 @@ if (val.stoppa) {
   const { poster } = await (await fetch(`${URL_}/api/lista`)).json();
   for (const p of poster) console.log(`${p.space} / ${p.flik}: ${p.titel} (${p.typ}, version ${p.versioner.at(-1).nr}) ${p.adress || p.kalla}`);
   if (!poster.length) console.log('Inget visas än.');
+} else if (val.vaxla) {
+  await serverIgang();
+  const f = await fonster({ vaxla: true });
+  if (!f.ok) dod(f.text);
+  console.log(f.text);
 } else if (val.oppna) {
   await serverIgang();
   const f = await fonster();
