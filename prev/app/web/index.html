@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0d1526" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e9eef7" media="(prefers-color-scheme: light)">
+<title>PreV</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="stil.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<nav id="lista" aria-label="Det som har visats">
+  <div id="rader"></div>
+  <button id="folj" role="switch" type="button"><span class="reglage" aria-hidden="true"></span>Följ med<span class="tyst">byt till det nya</span></button>
+</nav>
+<main>
+  <header id="rad">
+    <button id="fall" class="ikonknapp" type="button" aria-controls="lista"></button>
+    <div id="rubrik"><h1></h1><p></p></div>
+    <div id="versioner" class="grupp"></div>
+    <div id="verktyg" class="grupp"></div>
+  </header>
+  <section id="scen" aria-label="Det som visas"></section>
+  <p id="kontakt" role="status"></p>
+</main>
+</body>
+</html>

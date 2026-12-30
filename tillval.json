@@ -1,0 +1,11 @@
+{
+  "tillval": [
+    {
+      "id": "prev",
+      "namn": "PreV",
+      "version": "1.0.0",
+      "kort": "Visar bilder, sidor, 3D och annat som chattarna gör, i ett eget fönster bredvid herdr.",
+      "kraver": "windows"
+    }
+  ]
+}

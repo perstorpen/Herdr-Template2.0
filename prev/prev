@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+// Shows a file, a folder with a page, or an address in PreV, a window of its own beside herdr. See README.md.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const HAR = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
+const { PORT, DATA, kodVersion, lasNyckel } = await import(path.join(HAR, 'app/gemensamt.mjs'));
+const URL_ = `http://127.0.0.1:${PORT}`;
+const HJALP = `prev <fil | mapp med index.html | http-adress> [--titel "..."] [--namn <fast namn>] [--tyst]
+  Visar det i PreV, ett eget fönster (på laptopskärmen om det finns en): bild, sida, PDF, 3D (glb, gltf, stl, obj), film, ljud, text.
+  Samma fil igen blir en ny version, och ändringar i filen syns av sig själva.
+  --namn  samma ruta även när filen heter olika från gång till gång
+  --tyst  lägg i listan utan att öppna fönstret
+prev --oppna     öppna fönstret     prev --lista    det som ligger i PreV
+prev --stoppa    stoppa servern     prev --genvag   lägg genvägen PreV på skrivbordet`;
+
+const dod = (t) => { console.error(t); process.exit(1); };
+const sov = (ms) => new Promise((k) => setTimeout(k, ms));
+
+async function status() {
+  try {
+    const r = await fetch(`${URL_}/api/status`, { signal: AbortSignal.timeout(3000) });
+    const d = await r.json();
+    return d.app === 'prev' ? d : { frammande: true };
+  } catch (e) { return ['ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET'].includes(e.cause?.code) ? null : { frammande: true }; } // reset: it is stopping
+}
+
+const post = async (vag, data = {}) => {
+  const r = await fetch(URL_ + vag, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PreV': '1', 'X-Nyckel': lasNyckel() }, body: JSON.stringify(data),
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.fel);
+  return d;
+};
+
+function starta() {
+  const env = { PREV_PORT: String(PORT), PREV_DATA: DATA };
+  const server = path.join(HAR, 'app/server.mjs');
+  // A systemd unit outlives the chat that started it. Without systemd: a process of its own.
+  const r = spawnSync('systemd-run', ['--user', '--quiet', '--collect', `--unit=prev-${PORT}-${process.pid}`,
+    ...Object.entries(env).map(([k, v]) => `--setenv=${k}=${v}`), process.execPath, server], { stdio: 'ignore', timeout: 10e3 });
+  if (r.status === 0) return;
+  spawn(process.execPath, [server], { detached: true, stdio: 'ignore', env: { ...process.env, ...env } }).unref();
+}
+
+async function serverIgang() {
+  let s = await status();
+  if (s?.frammande) dod(`Port ${PORT} svarar men är inte PreV.`);
+  const vill = kodVersion();
+  if (s?.version === vill) return s;
+  // Newer code: only the server that gave this version stops, not one that another chat has just started.
+  if (s) {
+    await post('/api/avsluta', { version: s.version }).catch(() => {});
+    for (let i = 0; i < 100 && (await status())?.version === s.version; i++) await sov(50);
+  }
+  // Two chats may do this at once: the port lets one server through, and both wait for it.
+  for (let forsok = 0; forsok < 3; forsok++) {
+    starta();
+    for (let i = 0; i < 30; i++) { await sov(100); s = await status(); if (s?.version === vill) return s; }
+  }
+  dod(`PreV:s server startade inte. Se: journalctl --user -u 'prev-${PORT}-*' -n 20`);
+}
+
+function vem() {
+  const fraga = (...a) => { try { return JSON.parse(execFileSync(process.env.HERDR_BIN_PATH || 'herdr', a, { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] })).result; } catch { return null; } };
+  const { HERDR_TAB_ID: t, HERDR_WORKSPACE_ID: w } = process.env;
+  return { space: (w && fraga('workspace', 'get', w)?.workspace?.label) || 'Utanför herdr', flik: (t && fraga('tab', 'get', t)?.tab?.label) || path.basename(process.cwd()) };
+}
+
+async function fonster() {
+  const { oppnaFonster } = await import(path.join(HAR, 'app/fonster.mjs'));
+  const r = await oppnaFonster(`${URL_}/`);
+  return r.ok ? { ok: true, pid: r.pid, text: r.skarm === 'laptop' ? 'fönstret är på laptopskärmen' : 'fönstret är öppet' }
+    : { ok: false, text: `fönstret gick inte att öppna: ${r.fel}` };
+}
+
+const TA_VARDE = new Set(['--titel', '--namn']);
+const KAN = new Set([...TA_VARDE, '--tyst', '--oppna', '--vanta', '--lista', '--stoppa', '--genvag', '--ta-bort-genvag', '--hjalp', '--help', '-h']);
+const val = {}, mal = [];
+for (let a = process.argv.slice(2), i = 0; i < a.length; i++) {
+  if (!a[i].startsWith('-')) mal.push(a[i]);
+  else if (!KAN.has(a[i])) dod(`Okänt val: ${a[i]}\n${HJALP}`);
+  else if (TA_VARDE.has(a[i])) { if (a[i + 1] === undefined) dod(`${a[i]} saknar värde`); val[a[i].slice(2)] = a[++i]; }
+  else val[a[i].replace(/^-+/, '')] = true;
+}
+
+if (val.hjalp || val.help || val.h) { console.log(HJALP); process.exit(0); }
+if (val.stoppa) {
+  const s = await status();
+  if (!s) console.log('PreV är inte igång.');
+  else if (s.frammande) dod(`Port ${PORT} svarar men är inte PreV.`);
+  else {
+    await post('/api/avsluta', { version: s.version });
+    for (let i = 0; i < 100 && await status(); i++) await sov(50);
+    await sov(150); // the port is let go just after the last answer
+    console.log('PreV:s server är stoppad.');
+  }
+} else if (val.genvag) {
+  const { skapaGenvag } = await import(path.join(HAR, 'app/fonster.mjs'));
+  const r = await skapaGenvag();
+  if (r && r.ok === false) dod(`Genvägen gick inte att skapa: ${r.fel}`);
+  console.log('Genvägen PreV ligger på skrivbordet.');
+} else if (val['ta-bort-genvag']) {
+  const { taBortGenvag } = await import(path.join(HAR, 'app/fonster.mjs'));
+  const r = await taBortGenvag();
+  if (!r.ok) dod(`Genvägen och fönstret gick inte att ta bort: ${r.fel}`);
+  console.log('Genvägen och fönstret är borttagna.');
+} else if (val.lista) {
+  await serverIgang();
+  const { poster } = await (await fetch(`${URL_}/api/lista`)).json();
+  for (const p of poster) console.log(`${p.space} / ${p.flik}: ${p.titel} (${p.typ}, version ${p.versioner.at(-1).nr}) ${p.adress || p.kalla}`);
+  if (!poster.length) console.log('Inget visas än.');
+} else if (val.oppna) {
+  await serverIgang();
+  const f = await fonster();
+  if (!f.ok) dod(f.text);
+  console.log(f.text);
+  // WSL ends when nothing runs in a session, so the shortcut stays as long as the window does.
+  // The page's contact is the quick sign; without it Windows is asked, and a server that is gone under an open window starts again.
+  if (val.vanta) for (let borta = 0; ;) {
+    await sov(5000);
+    borta = (await status())?.klienter ? 0 : borta + 1;
+    if (borta < 3) continue;
+    const r = spawnSync('/mnt/c/Windows/System32/tasklist.exe', ['/FI', `PID eq ${f.pid}`, '/FI', 'IMAGENAME eq msedge.exe', '/NH'], { encoding: 'latin1', timeout: 10e3 });
+    if (!r.stdout?.includes('msedge.exe')) break;
+    await serverIgang();
+    borta = 0;
+  }
+} else {
+  if (mal.length !== 1) dod(mal.length ? `Visa en sak i taget.\n${HJALP}` : HJALP);
+  const adress = /^https?:\/\//i.test(mal[0]);
+  await serverIgang();
+  let r;
+  try {
+    r = await post('/api/visa', { ...(adress ? { adress: mal[0] } : { kalla: path.resolve(mal[0]) }), titel: val.titel, namn: val.namn, ...vem() });
+  } catch (e) { dod(e.message); }
+  const f = val.tyst ? { ok: true, text: 'fönstret öppnades inte (--tyst)' } : await fonster();
+  const nr = r.post.versioner.at(-1).nr;
+  console.log(`Ligger i PreV: "${r.post.titel}" (${r.post.typ}${adress ? '' : `, version ${nr}${r.nyVersion ? '' : ', oförändrad'}`}); ${f.text}`);
+  if (!f.ok) process.exit(1);
+}
