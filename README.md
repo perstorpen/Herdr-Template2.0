@@ -5,7 +5,7 @@ Här ligger sådant som inte följer med mallen av sig självt. Du väljer själ
 | Tillval | Vad det gör | Kräver |
 |---|---|---|
 | **[PreV](prev/README.md)** | Visar det chattarna gör, i ett eget fönster som öppnas av sig självt: bilder, sidor, PDF, 3D-modeller och film. Varje ändring sparas, så att du kan bläddra och jämföra. | Windows |
-| **[Skills](skills/SKILLS.md)** | En lista med skills där du själv väljer vilka du vill hämta, en i taget: PDF, Word, Excel, PowerPoint och att göra egna skills. Listan visar också vilka du redan har. | – |
+| **[Skills](skills/SKILLS.md)** | En lista med skills där du själv väljer vilka du vill hämta, en i taget: PDF, Word, Excel, PowerPoint, webbdesign, felsökning och mer. Listan visar också vilka du redan har. | – |
 
 ## Lägga till ett tillval
 

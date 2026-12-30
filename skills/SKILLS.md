@@ -19,9 +19,17 @@ En skill är ett färdigt arbetssätt som Claude kan följa. Här är listan. Du
 | [`xlsx`](paket/xlsx) | Skapar och ändrar Excel-ark, med formler och diagram |
 | [`pptx`](paket/pptx) | Skapar och ändrar PowerPoint-presentationer |
 | [`skill-creator`](paket/skill-creator) | Hjälper dig att göra egna skills och prova dem |
+| [`full-system-review`](paket/full-system-review) | Felsöker ett helt system med flera agenter |
+| [`build-a-system`](paket/build-a-system) | Bygger och uppdaterar program som ska köras på en riktig dator |
+| [`secure-dev-workflow`](paket/secure-dev-workflow) | Bygger, felsöker och säkerhetskontrollerar kod steg för steg |
+| [`emil-design-eng`](paket/emil-design-eng) | Regler för gränssnitt och animationer som känns rätt |
+| [`frontend-design`](paket/frontend-design) | Formger webbsidor med en egen stil |
+| [`virustotal-check`](paket/virustotal-check) | Kontrollerar nedladdade filer innan de används |
 
 `pdf`, `docx`, `xlsx` och `pptx` kan behöva hjälpprogram, till exempel LibreOffice. Chatten säger till och frågar innan den installerar något.
-Har du loggat in med ett Claude-konto kan du redan ha de här fem därifrån. De heter då `anthropic-skills:pdf` och så vidare.
+Har du loggat in med ett Claude-konto kan du redan ha dem och `skill-creator` därifrån. De heter då `anthropic-skills:pdf` och så vidare.
+
+`virustotal-check` behöver en egen nyckel från VirusTotal för att kunna slå upp filer själv.
 
 ## Följer redan med mallen
 
@@ -69,6 +77,13 @@ att dela), `google-workspace`, `morning` (morgonöversikt), `import-memory`, `bu
 
 ## Varifrån de kommer
 
-De fem att hämta är gjorda av Anthropic och ligger här som fasta kopior från
-[anthropics/skills](https://github.com/anthropics/skills), version `719bc4d770751e89b8937629f83a2f87bcdef070`. Inget är ändrat. Licensen är Apache 2.0
-och ligger i varje mapp. Mallens egna källor står i [skills/README.md](https://github.com/perstorpen/Herdr-Template2.0/blob/main/skills/README.md).
+De ligger här som fasta kopior, så att de inte kan ändras i efterhand. Licensen ligger i varje mapp som har en.
+
+| Skill | Källa | Licens | Ändrat här |
+|---|---|---|---|
+| `pdf`, `docx`, `xlsx`, `pptx`, `skill-creator`, `frontend-design` | [anthropics/skills](https://github.com/anthropics/skills), version `719bc4d770751e89b8937629f83a2f87bcdef070` | Apache 2.0 | Inget |
+| `emil-design-eng` | [emilkowalski/skills](https://github.com/emilkowalski/skills), en äldre version | MIT | Beskrivningen är omskriven |
+| `secure-dev-workflow` | Efter [obra/superpowers](https://github.com/obra/superpowers) och [trailofbits/skills](https://github.com/trailofbits/skills) | MIT och CC BY-SA 4.0 | Omarbetad, se slutet av skillen |
+| `full-system-review`, `build-a-system`, `virustotal-check` | Från mallens ägare | Ingen särskild | – |
+
+Mallens egna källor står i [skills/README.md](https://github.com/perstorpen/Herdr-Template2.0/blob/main/skills/README.md).

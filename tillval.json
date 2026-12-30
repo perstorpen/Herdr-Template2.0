@@ -10,8 +10,8 @@
     {
       "id": "skills",
       "namn": "Skills",
-      "version": "1.0.0",
-      "kort": "En lista med skills där du själv väljer vilka du vill hämta, till exempel för PDF, Word och Excel.",
+      "version": "1.1.0",
+      "kort": "En lista med skills där du själv väljer vilka du vill hämta, till exempel för PDF, Word, webbdesign och felsökning.",
       "kraver": null
     }
   ]

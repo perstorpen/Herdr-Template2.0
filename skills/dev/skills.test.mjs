@@ -25,8 +25,9 @@ test('the list, the package folders and SKILLS.md say the same', () => {
   const text = fs.readFileSync(path.join(ROOT, 'SKILLS.md'), 'utf8');
   for (const [name, kort] of [...Object.entries(LIST.hamta), ...Object.entries(LIST.mallen)]) assert.ok(text.includes(`[\`${name}\`]`) && text.includes(kort), name);
   for (const name of Object.keys(LIST.hamta)) {
-    assert.match(fs.readFileSync(path.join(ROOT, 'paket', name, 'SKILL.md'), 'utf8'), new RegExp(`^---\\nname: ${name}\\n`));
-    assert.match(fs.readFileSync(path.join(ROOT, 'paket', name, 'LICENSE.txt'), 'utf8'), /Apache License/);
+    assert.match(fs.readFileSync(path.join(ROOT, 'paket', name, 'SKILL.md'), 'utf8'), new RegExp(`^---\\nname: "?${name}"?\\n`));
+    const own = ['full-system-review', 'build-a-system', 'virustotal-check'].includes(name);
+    assert.equal(['LICENSE', 'LICENSE.txt'].some((f) => fs.existsSync(path.join(ROOT, 'paket', name, f))), !own, `${name}: licence`);
   }
 });
 

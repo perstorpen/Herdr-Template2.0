@@ -4,7 +4,13 @@
     "docx": "Skapar och ändrar Word-dokument",
     "xlsx": "Skapar och ändrar Excel-ark, med formler och diagram",
     "pptx": "Skapar och ändrar PowerPoint-presentationer",
-    "skill-creator": "Hjälper dig att göra egna skills och prova dem"
+    "skill-creator": "Hjälper dig att göra egna skills och prova dem",
+    "full-system-review": "Felsöker ett helt system med flera agenter",
+    "build-a-system": "Bygger och uppdaterar program som ska köras på en riktig dator",
+    "secure-dev-workflow": "Bygger, felsöker och säkerhetskontrollerar kod steg för steg",
+    "emil-design-eng": "Regler för gränssnitt och animationer som känns rätt",
+    "frontend-design": "Formger webbsidor med en egen stil",
+    "virustotal-check": "Kontrollerar nedladdade filer innan de används"
   },
   "mallen": {
     "grill-me": "Frågar ut dig om en idé tills planen håller",
