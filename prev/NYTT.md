@@ -1,5 +1,9 @@
 # Nytt i PreV
 
+## 1.1.1 – 2026-12-30
+
+- **Ny logga:** ett blått P med ett tänt fönster i. Den syns i fönstret, i aktivitetsfältet och på genvägen. Är fönstret öppet när du uppdaterar, så stäng det och öppna det igen.
+
 ## 1.1.0 – 2026-12-30
 
 - **Knappen PreV** under skrivrutan, till vänster om `månad`, minimerar fönstret när det syns och tar annars fram det. Den kommer med mallens version 2.14.0, så skriv `uppdatera` om du inte ser den.

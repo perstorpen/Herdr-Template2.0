@@ -33,6 +33,11 @@ try {
   $l.WindowStyle = 7
   $l.Description = 'Visar det chattarna har gjort'
   $l.Save()
+  # Windows keeps the old picture of an icon file it has seen: ask it to read them again (SHCNE_ASSOCCHANGED). Only looks, so no failure counts
+  try {
+    Add-Type -Namespace PreV -Name Skal -MemberDefinition '[DllImport("shell32.dll")] public static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);'
+    [PreV.Skal]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+  } catch { }
   $svar = @{ ok = $true; fil = $fil; program = $program; argument = $argument }
 } catch { $svar = @{ ok = $false; fel = "Genvägen kunde inte skapas: $($_.Exception.Message)" } }
 [Console]::Out.WriteLine((ConvertTo-Json -InputObject $svar -Compress))
