@@ -84,6 +84,7 @@ KNAPPARNA UNDER SKRIVRUTAN
   /compact                 Gör chattens historik kortare, så att den får plats och kostar mindre.
   low medium high xhigh max
                            Hur mycket Opus tänker, bara i den här chatten. Syns bara när chatten kör Opus.
+  PreV                     Minimerar fönstret PreV eller tar fram det. Syns när du har tillvalet PreV 1.1.0 eller nyare.
   månad                    Fäller ut tokens och dollar för varje månad. Tryck igen för att stänga.
 
 STATUSRADEN

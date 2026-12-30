@@ -6,6 +6,7 @@ import type { EffortLevel } from '../types'
 // The buttons of Herdr-Template2.0. The status line is plain text from a command, so it can't hold a button.
 // The buttons sit on the hint line under it, in the normal layout.
 //   /compact      runs /compact
+//   PreV          minimises the window of the extra PreV or brings it forward (only when the extra is there)
 //   månad         shows the tokens and dollars of every month, which the status line works out
 //   effort        low … max for this chat only (Opus models)
 // It also puts a green ✔ KLAR under a finished turn, and the user's own messages on a green background.
@@ -68,8 +69,17 @@ async function settingsEffort($: EngineInterface, model: string): Promise<string
   return settings?.[model]?.effortLevel
 }
 
+// PreV, the window that shows pictures and pages, is an extra that not everyone has. Its command must also be new enough to toggle.
+const prevCommand = async ($: EngineInterface) => `${await $.env.get('HOME')}/.local/bin/prev`
+
+async function canTogglePrev($: EngineInterface) {
+  const command = await $.fs.read(await prevCommand($)).catch(() => '')
+  return command.includes('--vaxla')
+}
+
 export const register: Register = on => {
   let isRunning = false
+  let isToggling = false
 
   on('session.start', async ($, e, next) => {
     // Without this a screen that has drifted from the engine's model stays garbled, because only changed cells
@@ -154,6 +164,29 @@ export const register: Register = on => {
         })
     }
 
+    // Opening takes a few seconds, so it is not waited for either. A second press meanwhile would undo the first.
+    const togglePrev = () => {
+      if (isToggling) {
+        return
+      }
+
+      isToggling = true
+
+      prevCommand($)
+        .then(command => $.process.run([command, '--vaxla'], { timeoutMs: 90_000 }))
+        .then(({ exitCode, stderr }) => {
+          if (exitCode !== 0) {
+            $.ui.toast(`PreV: ${stderr.trim().split('\n')[0] || 'fönstret gick inte att växla'}`)
+          }
+        })
+        .catch(error => {
+          $.ui.toast(`PreV gick inte att köra: ${error instanceof Error ? error.message : String(error)}`)
+        })
+        .finally(() => {
+          isToggling = false
+        })
+    }
+
     const model = await $.session.model()
     const current = isOpus(model) ? (await read($, chosenEffort)) ?? await settingsEffort($, model) : undefined
 
@@ -202,6 +235,7 @@ export const register: Register = on => {
         {effortButtons}
         <Box flexDirection="row">
         <Box flexGrow={1}>{line}</Box>
+        {await canTogglePrev($) && <Button key="prev" label="PreV" onPress={togglePrev} />}
         <Button key="months" label={isOpen ? 'månad ▾' : 'månad ▸'} variant={isOpen ? 'primary' : undefined} onPress={toggleMonths} />
         <Button key="compact" label={' /compact'} onPress={compact} />
         </Box>

@@ -2,6 +2,11 @@
 
 Den nyaste versionen står först. Skriv `uppdatera` i en chatt för att hämta den.
 
+## 2.14.0 – 2026-12-30
+
+- **En knapp för PreV:** har du lagt till tillvalet PreV finns nu knappen `PreV` till vänster om `månad` under skrivrutan. Ett klick minimerar fönstret, och nästa klick tar fram det igen.
+- Knappen behöver PreV 1.1.0. Den versionen hämtas av samma `uppdatera`. Syns knappen inte efteråt, skriv `uppdatera` en gång till.
+
 ## 2.13.0 – 2026-12-30
 
 - **Tillval:** nu finns det saker du kan lägga till i mallen om du vill ha dem. Inget av dem kommer med av sig självt. Skriv `tillval` i en chatt för att se vad som finns.

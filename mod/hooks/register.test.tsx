@@ -11,6 +11,7 @@ const HINT = {
 const HOME = '/home/test'
 const FILE = `${HOME}/.claude/herdr-template/chat-effort/chat-1`
 const sent: unknown[] = []
+const toasts: string[] = []
 const envSet: Record<string, string | undefined> = {}
 // Variables the chat's environment has besides HOME.
 const env: Record<string, string | undefined> = {}
@@ -33,7 +34,10 @@ function chat(on, { model = 'claude-opus-5-6', files = {} as Record<string, stri
     files[e.path] = e.text
     return { value: undefined }
   })
-  on('ui.toast', () => ({ value: undefined }))
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
     sent.push(e.effort)
@@ -261,4 +265,53 @@ test('HERDR_TEMPLATE_DATA moves where the effort and the months are kept', async
   } finally {
     delete env.HERDR_TEMPLATE_DATA
   }
+})
+
+const PREV = `${HOME}/.local/bin/prev`
+
+test('the PreV button toggles the window, once at a time, and tells when it fails', async ($, on) => {
+  const ran: string[][] = []
+  toasts.length = 0
+  let finish: (result: unknown) => void = () => {}
+  chat(on, { files: { [PREV]: "'--oppna', '--vaxla'" } })
+  on('ui.render', engine)
+  on('process.run', (_, e) => {
+    ran.push([...e.argv])
+    return new Promise(resolve => {
+      finish = value => resolve({ value })
+    })
+  })
+
+  const ui = await $.ui.mount(HINT)
+  const buttons = (await ui.findAll({ type: 'Button' })).map(button => button.key)
+  expect(buttons.slice(-3)).toEqual(['prev', 'months', 'compact'])
+
+  await ui.press({ key: 'prev' })
+  await ui.press({ key: 'prev' })
+  expect(ran).toEqual([[PREV, '--vaxla']])
+
+  finish({ exitCode: 1, stdout: '', stderr: 'fönstret gick inte att öppna\nmer' })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  expect(toasts).toEqual(['PreV: fönstret gick inte att öppna'])
+
+  await ui.press({ key: 'prev' })
+  expect(ran.length).toBe(2)
+  finish({ exitCode: 0, stdout: 'fönstret är minimerat', stderr: '' })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  expect(toasts.length).toBe(1)
+  await ui.unmount()
+})
+
+test('without PreV, or with one that cannot toggle, there is no PreV button', async ($, on) => {
+  const files = chat(on)
+  on('ui.render', engine)
+  const ui = await $.ui.mount(HINT)
+  expect(await ui.find({ type: 'Button', key: 'prev' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'months' })).toBeDefined()
+  await ui.unmount()
+
+  files[PREV] = "'--oppna'"
+  const old = await $.ui.mount(HINT)
+  expect(await old.find({ type: 'Button', key: 'prev' })).toBeUndefined()
+  await old.unmount()
 })

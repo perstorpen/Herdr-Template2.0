@@ -303,6 +303,7 @@ projektet ser samma punkter. Punkterna skrivs på samma språk som systemets egn
 |---|---|
 | `/compact` | Gör chattens historik kortare, så att den får plats och kostar mindre. |
 | `low` `medium` `high` `xhigh` `max` | Hur mycket Opus tänker, bara i den här chatten och också efter en omstart. Syns bara när chatten kör Opus. |
+| `PreV` | Minimerar fönstret PreV när det syns, och tar annars fram det. Syns bara när du har lagt till tillvalet PreV, version 1.1.0 eller senare. |
 | `månad` | Fäller ut tokens och dollar för varje månad, den nyaste först. Tryck igen för att stänga. |
 
 Mallen färgar också dina egna meddelanden gröna och skriver **✔ KLAR** när en chatt är helt färdig med sitt svar.
